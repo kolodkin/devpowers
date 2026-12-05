@@ -72,26 +72,31 @@ docs/
 ## Grow the docs; split late
 
 Layers are kinds of statement, not files. Start with the smallest home and
-split at a size limit, in this order. The limit for a page is about 300 lines,
-which a reader can take in at one sitting:
+split when it passes a size limit, in this order. Every limit is a line count
+(`wc -l` on the page, or the lines of the docstring):
+
+| Home | Split above | Merge below |
+|---|---|---|
+| a page | 300 lines | 30 lines |
+| a module's docstring | 50 lines | - |
 
 1. **One page** (`docs/<topic>.md`, or a module's docstring when the scope is
    one module) with two sections: Requirements, then Architecture and design.
    Architecture and design are one section: state each fact once, and test
-   it in the lowest layer that can observe it.
+   it in the lowest layer that can observe it. A docstring past its limit
+   moves its design onto such a page.
 2. **Requirements split out first**, into `requirements/<topic>.md`, when the
-   page passes the limit. They have a different reader, a user rather than a
+   page passes its limit. They have a different reader, a user rather than a
    contributor. The Architecture and design page links up to them.
 3. **Architecture splits from design** when the Architecture and design page
-   passes the limit, or when a design serves more than one module. System-wide
-   rules (topology, data model, wire contracts, security) go to
-   `architecture/`, and how components work together goes to `designs/`.
-4. **Within a layer**, a page that passes the limit splits by topic.
+   passes its limit. System-wide rules (topology, data model, wire contracts,
+   security) go to `architecture/`, and how components work together goes to
+   `designs/`.
+4. **Within a layer**, a page that passes its limit splits by topic.
 
-A module's docstring of more than about 50 lines moves its design onto a page
-at stage 1. Merge pages back when they shrink to stubs. A split changes the
-page path, so it changes IDs. Update the test markers in the same change, as a
-mechanical rename. Never reword the slug itself.
+A page below the merge limit goes back into the page it was split from. A
+split changes the page path, so it changes IDs. Update the test markers in the
+same change, as a mechanical rename. Never reword the slug itself.
 
 ## Markers
 
@@ -193,8 +198,8 @@ Check four things:
    layers, and no two tests proving the same ID the same way.
 3. **Links, both ways.** Every statement above implementation has an ID and
    a test that names it; every ID a test names exists in a doc.
-4. **Size.** No page past its split limit, and no stub pages a
-   parent could hold (see "Grow the docs; split late").
+4. **Size.** No page or docstring above its split limit, and no split page
+   below its merge limit (see "Grow the docs; split late").
 
 Fix what fails: move a statement or test to its layer, cut the repeat and
 link up to the kept one, add the missing ID or test, fix the dangling
