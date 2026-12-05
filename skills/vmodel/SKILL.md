@@ -56,20 +56,20 @@ tests.
 
 ## Recommended docs layout
 
-Docs are grouped by scope: the project, or a module. A module's docs move
-beside its source at stage 2 (see "Grow the docs; split late"). A project
-skill may change the layout.
+Docs are grouped by scope: the project, or a module. Every scope's pages sit
+flat in `docs/`, named after the scope; a layer split out of a scope's page
+takes a suffix (see "Grow the docs; split late"). A project skill may change
+the layout.
 
 ```
 docs/
   project.md                      project scope: cross-module statements, a link per module
-  <module>.md                     stage 1: the module's requirements, architecture and design
+  <module>.md                     the module's layers that have not split out
+  <module>-req.md                 requirements, once split out
+  <module>-arch.md                architecture, once split out
+  <module>-design.md              design, once split out
   contributor/                    outside the V: testing, debugging, technical debt, release
 <module>/
-  docs/requirements.md            stage 2
-  docs/architecture-and-design.md
-  docs/architecture.md            stage 3
-  docs/design.md
   <source files>                  Implementation: its docstring or leading comment
 ```
 
@@ -84,15 +84,17 @@ grows the same way, by line count (`wc -l`):
   reason, then wait for their answer.
 - **Over 1000 lines:** split.
 
-A split takes the next stage:
+A scope starts as one page, `<scope>.md`, holding its layers as sections. A
+split moves one layer out, into `<scope>-req.md`, `<scope>-arch.md` or
+`<scope>-design.md`; the layers left behind stay in `<scope>.md`. No order is
+fixed: move the layer that makes the cleanest cut, usually the largest. Each
+scope splits on its own, so one module may keep a single page while another
+has all three layers apart. When every layer has split out, `<scope>.md`
+keeps only links to them. A layer page past the band splits by topic:
+`<scope>-<layer>-<topic>.md`.
 
-1. **One file** holds the scope's requirements, architecture and design, as
-   sections.
-2. **Requirements split out** into `requirements.md` and
-   `architecture-and-design.md`. The project's requirements link to the
-   module's requirements, once or several times.
-3. **Architecture splits from design.**
-4. **By topic:** after stage 3, a file splits by topic within its layer.
+The project's requirements link to a module's requirements, wherever they
+sit, once or several times.
 
 **IMPORTANT: a statement that spans modules goes up a scope**, to the lowest
 one that holds them all: a parent module, or the project.
@@ -104,7 +106,7 @@ the same change, as a mechanical rename. Never reword the slug itself.
 
 An ID is the page's path from the repo root without `.md` and without any
 `docs/` folder, then a kebab-case slug: `docs/export.md` gives `export/`, and
-`export/docs/requirements.md` gives `export/requirements/`. The doc defines
+`docs/export-req.md` gives `export-req/`. The doc defines
 it on the line above the statement, writing only the slug, since the page
 gives the prefix:
 
