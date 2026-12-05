@@ -93,6 +93,9 @@ has all three layers apart. When every layer has split out, `<scope>.md`
 keeps only links to them. A layer page past the band splits by topic:
 `<scope>-<layer>-<topic>.md`.
 
+A published layer, such as a user guide, splits out from the start, at any
+size: a published page holds no other layer.
+
 The project's requirements link to a module's requirements, wherever they
 sit, once or several times.
 
@@ -123,6 +126,9 @@ the language's comment syntax; several IDs are comma-separated:
 # req: export/csv-download
 def test_csv_download():
 ```
+
+A marker's layer is its page's suffix; on a page that holds several layers,
+it is the layer named by the nearest heading above the marker.
 
 Never reword a slug a test names. A marker outside the layer's "Proved in"
 location is support, not proof.
