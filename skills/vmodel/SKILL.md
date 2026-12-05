@@ -31,6 +31,7 @@ convention `.claude/skills/vmodel/SKILL.md`, which names this one
 
 - the layer table: each layer's doc of record and "Proved in" location;
 - the docs root that ID prefixes start from;
+- when a page splits (a line count, one page per module), if not the default;
 - which layers share tests, if any;
 - entry-layer examples for step 1;
 - the commands for step 4, and the checker if there is one;
@@ -55,8 +56,9 @@ tests.
 
 ## Recommended docs layout
 
-The recommended layout, with `docs/` as the docs root. A project skill may
-change it.
+The layout once a project or module has grown into it, with `docs/` as the
+docs root; start smaller (see "Grow the docs; split late"). A project skill
+may change it.
 
 ```
 docs/
@@ -66,6 +68,25 @@ docs/
   contributor/     outside the V: testing, debugging, technical debt, release
 <module>           Implementation: its docstring or leading comment
 ```
+
+## Grow the docs; split late
+
+Layers are kinds of statement, not files. Give each fact the smallest home
+that holds it, and split only when that home gets too big:
+
+- **Module scope:** a module's design sits in its docstring or leading
+  comment, next to the implementation notes.
+- **Small project or feature:** one page (`docs/<topic>.md`) holds
+  Requirements, Architecture and Design as sections. A short fact can cover
+  several layers in one section. Its marker names its highest layer, and
+  lower layers add detail only where they need it.
+- **Split** a layer out to its own folder and page when that page is too long
+  to read in one sitting, or when a section serves more than one module.
+  Leave a link where the section was.
+- **Merge** split pages back when they shrink to stubs.
+
+A split changes the page path, so it changes IDs. Update the test markers in
+the same change, as a mechanical rename. Never reword the slug itself.
 
 ## Markers
 
@@ -159,7 +180,7 @@ skips the steps above; the doc and test rules still apply.
 ## Reviewing a change
 
 Audit the docs and tests the diff touches; do not walk the steps again.
-Check three things:
+Check four things:
 
 1. **Layers.** Each statement sits at the layer whose doc of record fits it
    (see "Layers"), and each test sits in its layer's "Proved in" location.
@@ -167,10 +188,12 @@ Check three things:
    layers, and no two tests proving the same ID the same way.
 3. **Links, both ways.** Every statement above implementation has an ID and
    a test that names it; every ID a test names exists in a doc.
+4. **Size.** No page too long to read in one sitting, and no stub pages a
+   parent could hold (see "Grow the docs; split late").
 
 Fix what fails: move a statement or test to its layer, cut the repeat and
-link up to the kept one, add the missing ID or test, or fix the dangling
-marker.
+link up to the kept one, add the missing ID or test, fix the dangling
+marker, or split or merge the page.
 
 ## Where a decision goes
 
@@ -182,7 +205,8 @@ several pages sits on the page that states its rule; the others link to it.
 
 ## Writing a doc
 
-A page holds one layer's content, in the present tense, describing current
+A section holds one layer's content; when layers share a page, its heading
+names the layer. Write in the present tense, describing current
 behavior: no history, no proposals. Copy the shape of the nearest page, and
 end with the `shortify` checklist on the pages you touched.
 
