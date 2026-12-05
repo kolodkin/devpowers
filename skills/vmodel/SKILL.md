@@ -64,10 +64,11 @@ the layout.
 ```
 docs/
   project.md                      project scope: cross-module statements, a link per module
-  <module>.md                     the module's layers that have not split out
-  <module>-req.md                 requirements, once split out
-  <module>-arch.md                architecture, once split out
-  <module>-design.md              design, once split out
+  <module>.md                     one page: requirements, architecture and design
+  <module>-req.md                 phase 1: requirements
+  <module>-spec.md                phase 1: architecture and design
+  <module>-arch.md                phase 2: architecture
+  <module>-design.md              phase 2: design
   contributor/                    outside the V: testing, debugging, technical debt, release
 <module>/
   <source files>                  Implementation: its docstring or leading comment
@@ -84,17 +85,20 @@ grows the same way, by line count (`wc -l`):
   reason, then wait for their answer.
 - **Over 1000 lines:** split.
 
-A scope starts as one page, `<scope>.md`, holding its layers as sections. A
-split moves one layer out, into `<scope>-req.md`, `<scope>-arch.md` or
-`<scope>-design.md`; the layers left behind stay in `<scope>.md`. No order is
-fixed: move the layer that makes the cleanest cut, usually the largest. Each
-scope splits on its own, so one module may keep a single page while another
-has all three layers apart. When every layer has split out, `<scope>.md`
-keeps only links to them. A layer page past the band splits by topic:
+A scope starts as one page, `<scope>.md`, holding its three layers. A split
+takes the next phase:
+
+1. **Requirements split out:** `<scope>-req.md` and `<scope>-spec.md`, the
+   spec holding architecture and design.
+2. **The spec splits:** `<scope>-req.md`, `<scope>-arch.md` and
+   `<scope>-design.md`.
+
+Each scope splits on its own, so one module may keep a single page while
+another is at phase 2. After phase 2, a page past the band splits by topic:
 `<scope>-<layer>-<topic>.md`.
 
-A published layer, such as a user guide, splits out from the start, at any
-size: a published page holds no other layer.
+A scope with a published layer, such as a user guide, starts at phase 1, at
+any size: a published page holds no other layer.
 
 The project's requirements link to a module's requirements, wherever they
 sit, once or several times.
