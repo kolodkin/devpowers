@@ -30,7 +30,8 @@ convention `.claude/skills/vmodel/SKILL.md`, which names this one
 (`devpowers:vmodel`) and holds only what is particular to the project:
 
 - the layer table: each layer's doc of record and "Proved in" location;
-- the docs root that ID prefixes start from;
+- where the docs live, if not the recommended layout;
+- its split band, if not 500 to 1000 lines;
 - which layers share tests, if any;
 - entry-layer examples for step 1;
 - the commands for step 4, and the checker if there is one;
@@ -55,26 +56,60 @@ tests.
 
 ## Recommended docs layout
 
-The recommended layout, with `docs/` as the docs root. A project skill may
-change it.
+Docs are grouped by scope: the project, or a module. A module's docs move
+beside its source at stage 2 (see "Grow the docs; split late"). A project
+skill may change the layout.
 
 ```
 docs/
-  requirements/    Requirements: published; what a user calls, runs, sees, configures
-  architecture/    Architecture: topology, deployment, data model, wire contracts, security
-  designs/         Design: how components work together inside the system
-  contributor/     outside the V: testing, debugging, technical debt, release
-<module>           Implementation: its docstring or leading comment
+  project.md                      project scope: cross-module statements, a link per module
+  <module>.md                     stage 1: the module's requirements, architecture and design
+  contributor/                    outside the V: testing, debugging, technical debt, release
+<module>/
+  docs/requirements.md            stage 2
+  docs/architecture-and-design.md
+  docs/architecture.md            stage 3
+  docs/design.md
+  <source files>                  Implementation: its docstring or leading comment
 ```
+
+## Grow the docs; split late
+
+Layers are kinds of statement, not files. Every scope, module or project,
+grows the same way, by line count (`wc -l`):
+
+- **Under 500 lines:** keep the file as it is.
+- **500 to 1000 lines:** the user decides whether to split the file or
+  reconcile it (cut repeats, condense). Give your advice in one line with the
+  reason, then wait for their answer.
+- **Over 1000 lines:** split.
+
+A split takes the next stage:
+
+1. **One file** holds the scope's requirements, architecture and design, as
+   sections.
+2. **Requirements split out** into `requirements.md` and
+   `architecture-and-design.md`. The project's requirements link to the
+   module's requirements, once or several times.
+3. **Architecture splits from design.**
+4. **By topic:** after stage 3, a file splits by topic within its layer.
+
+**IMPORTANT: a statement that spans modules goes up a scope**, to the lowest
+one that holds them all: a parent module, or the project.
+
+A split changes the file path, so it changes IDs. Update the test markers in
+the same change, as a mechanical rename. Never reword the slug itself.
 
 ## Markers
 
-An ID is the page's path under the docs root without `.md`, then a kebab-case
-slug. The doc defines it on the line above the statement, writing only the
-slug, since the page gives the prefix:
+An ID is the page's path from the repo root without `.md` and without any
+`docs/` folder, then a kebab-case slug: `docs/export.md` gives `export/`, and
+`export/docs/requirements.md` gives `export/requirements/`. The doc defines
+it on the line above the statement, writing only the slug, since the page
+gives the prefix:
 
 ```md
-<!-- in <docs root>/requirements/export.md: requirements/export/csv-download -->
+<!-- in docs/export.md: export/csv-download -->
 <!-- req: csv-download -->
 A user can download the current result as CSV.
 ```
@@ -83,7 +118,7 @@ A test names the full ID in a comment directly above the test or group, in
 the language's comment syntax; several IDs are comma-separated:
 
 ```py
-# req: requirements/export/csv-download
+# req: export/csv-download
 def test_csv_download():
 ```
 
@@ -159,7 +194,7 @@ skips the steps above; the doc and test rules still apply.
 ## Reviewing a change
 
 Audit the docs and tests the diff touches; do not walk the steps again.
-Check three things:
+Check four things:
 
 1. **Layers.** Each statement sits at the layer whose doc of record fits it
    (see "Layers"), and each test sits in its layer's "Proved in" location.
@@ -167,10 +202,13 @@ Check three things:
    layers, and no two tests proving the same ID the same way.
 3. **Links, both ways.** Every statement above implementation has an ID and
    a test that names it; every ID a test names exists in a doc.
+4. **Scope and size.** No statement that spans modules in a module's file,
+   no file over 1000 lines, and a user decision on any file of 500 to 1000
+   lines (see "Grow the docs; split late").
 
 Fix what fails: move a statement or test to its layer, cut the repeat and
-link up to the kept one, add the missing ID or test, or fix the dangling
-marker.
+link up to the kept one, add the missing ID or test, fix the dangling
+marker, move a statement up a scope, or split the file.
 
 ## Where a decision goes
 
@@ -182,7 +220,8 @@ several pages sits on the page that states its rule; the others link to it.
 
 ## Writing a doc
 
-A page holds one layer's content, in the present tense, describing current
+A section holds one layer's content; when layers share a page, its heading
+names the layer. Write in the present tense, describing current
 behavior: no history, no proposals. Copy the shape of the nearest page, and
 end with the `shortify` checklist on the pages you touched.
 
