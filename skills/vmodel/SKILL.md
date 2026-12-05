@@ -127,8 +127,20 @@ the language's comment syntax; several IDs are comma-separated:
 def test_csv_download():
 ```
 
-A marker's layer is its page's suffix; on a page that holds several layers,
-it is the layer named by the nearest heading above the marker.
+The marker's keyword names the statement's layer, so layers can share a
+page with no layer headings: `req:` for a requirement, `arch:` for
+architecture (a rule), `design:` for design (a mechanism). The test's tag
+uses the same keyword as the statement's marker:
+
+```md
+<!-- arch: csv-utf8 -->
+Every export is UTF-8 with a header row.
+```
+
+```py
+# arch: export/csv-utf8
+def test_csv_is_utf8():
+```
 
 Never reword a slug a test names. A marker outside the layer's "Proved in"
 location is support, not proof.
@@ -228,8 +240,7 @@ several pages sits on the page that states its rule; the others link to it.
 
 ## Writing a doc
 
-A section holds one layer's content; when layers share a page, its heading
-names the layer. Write in the present tense, describing current
+A statement belongs to one layer, named by its marker's keyword. Write in the present tense, describing current
 behavior: no history, no proposals. Copy the shape of the nearest page, and
 end with the `shortify` checklist on the pages you touched.
 
