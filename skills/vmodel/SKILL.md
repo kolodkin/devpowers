@@ -30,7 +30,7 @@ convention `.claude/skills/vmodel/SKILL.md`, which names this one
 (`devpowers:vmodel`) and holds only what is particular to the project:
 
 - the layer table: each layer's doc of record and "Proved in" location;
-- the docs root that ID prefixes start from;
+- where the docs live, if not the recommended layout;
 - its split band, if not 500 to 1000 lines;
 - which layers share tests, if any;
 - entry-layer examples for step 1;
@@ -57,19 +57,21 @@ tests.
 ## Recommended docs layout
 
 Docs are grouped by scope: the project, or a module. Each scope starts as a
-single file and splits as it grows (see "Grow the docs; split late"), with
-`docs/` as the docs root. A project skill may change it.
+single file and splits as it grows (see "Grow the docs; split late"). A
+module's single file sits in `docs/`, and moves into `<module>/docs/`, beside
+the module's source, at stage 2. A project skill may change it.
 
 ```
 docs/
   project.md                      project scope: cross-module statements, a link per module
   <module>.md                     stage 1: the module's requirements, architecture and design
-  <module>/requirements.md        stage 2
-  <module>/architecture-and-design.md
-  <module>/architecture.md        stage 3
-  <module>/design.md
   contributor/                    outside the V: testing, debugging, technical debt, release
-<module source>                   Implementation: its docstring or leading comment
+<module>/
+  docs/requirements.md            stage 2
+  docs/architecture-and-design.md
+  docs/architecture.md            stage 3
+  docs/design.md
+  <source files>                  Implementation: its docstring or leading comment
 ```
 
 ## Grow the docs; split late
@@ -102,12 +104,13 @@ the same change, as a mechanical rename. Never reword the slug itself.
 
 ## Markers
 
-An ID is the page's path under the docs root without `.md`, then a kebab-case
-slug. The doc defines it on the line above the statement, writing only the
+An ID is the page's path from the repo root without `.md` and without any
+`docs/` folder, then a kebab-case slug: `docs/export.md` gives `export/`, and
+`export/docs/requirements.md` gives `export/requirements/`. The doc defines it on the line above the statement, writing only the
 slug, since the page gives the prefix:
 
 ```md
-<!-- in <docs root>/export.md: export/csv-download -->
+<!-- in docs/export.md: export/csv-download -->
 <!-- req: csv-download -->
 A user can download the current result as CSV.
 ```
