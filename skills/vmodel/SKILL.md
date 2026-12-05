@@ -56,10 +56,9 @@ tests.
 
 ## Recommended docs layout
 
-Docs are grouped by scope: the project, or a module. Each scope starts as a
-single file and splits as it grows (see "Grow the docs; split late"). A
-module's single file sits in `docs/`, and moves into `<module>/docs/`, beside
-the module's source, at stage 2. A project skill may change it.
+Docs are grouped by scope: the project, or a module. A module's docs move
+beside its source at stage 2 (see "Grow the docs; split late"). A project
+skill may change the layout.
 
 ```
 docs/
@@ -95,9 +94,8 @@ A split takes the next stage:
 3. **Architecture splits from design.**
 4. **By topic:** after stage 3, a file splits by topic within its layer.
 
-**IMPORTANT: a statement that spans modules goes up a scope.** A requirement,
-architecture or design statement that involves more than one module moves to
-the lowest scope that holds them all: a parent module, or the project.
+**IMPORTANT: a statement that spans modules goes up a scope**, to the lowest
+one that holds them all: a parent module, or the project.
 
 A split changes the file path, so it changes IDs. Update the test markers in
 the same change, as a mechanical rename. Never reword the slug itself.
@@ -106,8 +104,9 @@ the same change, as a mechanical rename. Never reword the slug itself.
 
 An ID is the page's path from the repo root without `.md` and without any
 `docs/` folder, then a kebab-case slug: `docs/export.md` gives `export/`, and
-`export/docs/requirements.md` gives `export/requirements/`. The doc defines it on the line above the statement, writing only the
-slug, since the page gives the prefix:
+`export/docs/requirements.md` gives `export/requirements/`. The doc defines
+it on the line above the statement, writing only the slug, since the page
+gives the prefix:
 
 ```md
 <!-- in docs/export.md: export/csv-download -->
