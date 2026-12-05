@@ -31,7 +31,7 @@ convention `.claude/skills/vmodel/SKILL.md`, which names this one
 
 - the layer table: each layer's doc of record and "Proved in" location;
 - the docs root that ID prefixes start from;
-- its split limits, if not the defaults in "Grow the docs; split late";
+- its split limit, if not 500 lines;
 - which layers share tests, if any;
 - entry-layer examples for step 1;
 - the commands for step 4, and the checker if there is one;
@@ -56,47 +56,43 @@ tests.
 
 ## Recommended docs layout
 
-The layout once a project or module has grown into it, with `docs/` as the
-docs root; start smaller (see "Grow the docs; split late"). A project skill
-may change it.
+Docs are grouped by scope: the project, or a module. Each scope starts as a
+single file and splits as it grows (see "Grow the docs; split late"), with
+`docs/` as the docs root. A project skill may change it.
 
 ```
 docs/
-  requirements/    Requirements: published; what a user calls, runs, sees, configures
-  architecture/    Architecture: topology, deployment, data model, wire contracts, security
-  designs/         Design: how components work together inside the system
-  contributor/     outside the V: testing, debugging, technical debt, release
-<module>           Implementation: its docstring or leading comment
+  project.md                      project scope: cross-module statements, a link per module
+  <module>.md                     stage 1: the module's requirements, architecture and design
+  <module>/requirements.md        stage 2
+  <module>/architecture-and-design.md
+  <module>/architecture.md        stage 3
+  <module>/design.md
+  contributor/                    outside the V: testing, debugging, technical debt, release
+<module source>                   Implementation: its docstring or leading comment
 ```
 
 ## Grow the docs; split late
 
-Layers are kinds of statement, not files. Start with the smallest home and
-split when it passes a size limit, in this order. Every limit is a line count
-(`wc -l` on the page, or the lines of the docstring):
+Layers are kinds of statement, not files. Every scope, module or project,
+grows the same way, and every limit is a line count (`wc -l`):
 
-| Home | Split above | Merge below |
-|---|---|---|
-| a page | 300 lines | 30 lines |
-| a module's docstring | 50 lines | - |
+1. **One file** holds the scope's requirements, architecture and design, as
+   sections.
+2. **Requirements split out** when that file passes 500 lines, into
+   `requirements.md` and `architecture-and-design.md`. The project's
+   requirements link to the module's requirements, once or several times.
+3. **Architecture splits from design** when `architecture-and-design.md`
+   passes 500 lines.
+4. **By topic:** a file that passes 500 lines after stage 3 splits by topic
+   within its layer.
 
-1. **One page** (`docs/<topic>.md`, or a module's docstring when the scope is
-   one module) with two sections: Requirements, then Architecture and design.
-   Architecture and design are one section: state each fact once, and test
-   it in the lowest layer that can observe it. A docstring past its limit
-   moves its design onto such a page.
-2. **Requirements split out first**, into `requirements/<topic>.md`, when the
-   page passes its limit. They have a different reader, a user rather than a
-   contributor. The Architecture and design page links up to them.
-3. **Architecture splits from design** when the Architecture and design page
-   passes its limit. System-wide rules (topology, data model, wire contracts,
-   security) go to `architecture/`, and how components work together goes to
-   `designs/`.
-4. **Within a layer**, a page that passes its limit splits by topic.
+**IMPORTANT: a statement that spans modules goes up a scope.** A requirement,
+architecture or design statement that involves more than one module moves to
+the lowest scope that holds them all: a parent module, usually the project.
 
-A page below the merge limit goes back into the page it was split from. A
-split changes the page path, so it changes IDs. Update the test markers in the
-same change, as a mechanical rename. Never reword the slug itself.
+A split changes the file path, so it changes IDs. Update the test markers in
+the same change, as a mechanical rename. Never reword the slug itself.
 
 ## Markers
 
@@ -105,7 +101,7 @@ slug. The doc defines it on the line above the statement, writing only the
 slug, since the page gives the prefix:
 
 ```md
-<!-- in <docs root>/requirements/export.md: requirements/export/csv-download -->
+<!-- in <docs root>/export.md: export/csv-download -->
 <!-- req: csv-download -->
 A user can download the current result as CSV.
 ```
@@ -114,7 +110,7 @@ A test names the full ID in a comment directly above the test or group, in
 the language's comment syntax; several IDs are comma-separated:
 
 ```py
-# req: requirements/export/csv-download
+# req: export/csv-download
 def test_csv_download():
 ```
 
@@ -198,12 +194,12 @@ Check four things:
    layers, and no two tests proving the same ID the same way.
 3. **Links, both ways.** Every statement above implementation has an ID and
    a test that names it; every ID a test names exists in a doc.
-4. **Size.** No page or docstring above its split limit, and no split page
-   below its merge limit (see "Grow the docs; split late").
+4. **Scope and size.** No statement that spans modules in a module's file,
+   and no file above its split limit (see "Grow the docs; split late").
 
 Fix what fails: move a statement or test to its layer, cut the repeat and
 link up to the kept one, add the missing ID or test, fix the dangling
-marker, or split or merge the page.
+marker, move a statement up a scope, or split the file.
 
 ## Where a decision goes
 
