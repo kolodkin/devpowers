@@ -31,7 +31,7 @@ convention `.claude/skills/vmodel/SKILL.md`, which names this one
 
 - the layer table: each layer's doc of record and "Proved in" location;
 - the docs root that ID prefixes start from;
-- when a page splits (a line count, one page per module), if not the default;
+- its split limits, if not the defaults in "Grow the docs; split late";
 - which layers share tests, if any;
 - entry-layer examples for step 1;
 - the commands for step 4, and the checker if there is one;
@@ -71,22 +71,27 @@ docs/
 
 ## Grow the docs; split late
 
-Layers are kinds of statement, not files. Give each fact the smallest home
-that holds it, and split only when that home gets too big:
+Layers are kinds of statement, not files. Start with the smallest home and
+split at a size limit, in this order. The limit for a page is about 300 lines,
+which a reader can take in at one sitting:
 
-- **Module scope:** a module's design sits in its docstring or leading
-  comment, next to the implementation notes.
-- **Small project or feature:** one page (`docs/<topic>.md`) holds
-  Requirements, Architecture and Design as sections. A short fact can cover
-  several layers in one section. Its marker names its highest layer, and
-  lower layers add detail only where they need it.
-- **Split** a layer out to its own folder and page when that page is too long
-  to read in one sitting, or when a section serves more than one module.
-  Leave a link where the section was.
-- **Merge** split pages back when they shrink to stubs.
+1. **One page** (`docs/<topic>.md`, or a module's docstring when the scope is
+   one module) with two sections: Requirements, then Architecture and design.
+   Architecture and design are one section: state each fact once, and test
+   it in the lowest layer that can observe it.
+2. **Requirements split out first**, into `requirements/<topic>.md`, when the
+   page passes the limit. They have a different reader, a user rather than a
+   contributor. The Architecture and design page links up to them.
+3. **Architecture splits from design** when the Architecture and design page
+   passes the limit, or when a design serves more than one module. System-wide
+   rules (topology, data model, wire contracts, security) go to
+   `architecture/`, and how components work together goes to `designs/`.
+4. **Within a layer**, a page that passes the limit splits by topic.
 
-A split changes the page path, so it changes IDs. Update the test markers in
-the same change, as a mechanical rename. Never reword the slug itself.
+A module's docstring of more than about 50 lines moves its design onto a page
+at stage 1. Merge pages back when they shrink to stubs. A split changes the
+page path, so it changes IDs. Update the test markers in the same change, as a
+mechanical rename. Never reword the slug itself.
 
 ## Markers
 
@@ -188,7 +193,7 @@ Check four things:
    layers, and no two tests proving the same ID the same way.
 3. **Links, both ways.** Every statement above implementation has an ID and
    a test that names it; every ID a test names exists in a doc.
-4. **Size.** No page too long to read in one sitting, and no stub pages a
+4. **Size.** No page past its split limit, and no stub pages a
    parent could hold (see "Grow the docs; split late").
 
 Fix what fails: move a statement or test to its layer, cut the repeat and
