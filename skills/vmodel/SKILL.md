@@ -31,7 +31,7 @@ convention `.claude/skills/vmodel/SKILL.md`, which names this one
 
 - the layer table: each layer's doc of record and "Proved in" location;
 - the docs root that ID prefixes start from;
-- its split limit, if not 500 lines;
+- its split band, if not 500 to 1000 lines;
 - which layers share tests, if any;
 - entry-layer examples for step 1;
 - the commands for step 4, and the checker if there is one;
@@ -75,17 +75,23 @@ docs/
 ## Grow the docs; split late
 
 Layers are kinds of statement, not files. Every scope, module or project,
-grows the same way, and every limit is a line count (`wc -l`):
+grows the same way, by line count (`wc -l`):
+
+- **Under 500 lines:** keep the file as it is.
+- **500 to 1000 lines:** the user decides whether to split the file or
+  reconcile it (cut repeats, condense). Give your advice in one line with the
+  reason, then wait for their answer.
+- **Over 1000 lines:** split.
+
+A split takes the next stage:
 
 1. **One file** holds the scope's requirements, architecture and design, as
    sections.
-2. **Requirements split out** when that file passes 500 lines, into
-   `requirements.md` and `architecture-and-design.md`. The project's
-   requirements link to the module's requirements, once or several times.
-3. **Architecture splits from design** when `architecture-and-design.md`
-   passes 500 lines.
-4. **By topic:** a file that passes 500 lines after stage 3 splits by topic
-   within its layer.
+2. **Requirements split out** into `requirements.md` and
+   `architecture-and-design.md`. The project's requirements link to the
+   module's requirements, once or several times.
+3. **Architecture splits from design.**
+4. **By topic:** after stage 3, a file splits by topic within its layer.
 
 **IMPORTANT: a statement that spans modules goes up a scope.** A requirement,
 architecture or design statement that involves more than one module moves to
@@ -195,7 +201,8 @@ Check four things:
 3. **Links, both ways.** Every statement above implementation has an ID and
    a test that names it; every ID a test names exists in a doc.
 4. **Scope and size.** No statement that spans modules in a module's file,
-   and no file above its split limit (see "Grow the docs; split late").
+   no file over 1000 lines, and a user decision on any file of 500 to 1000
+   lines (see "Grow the docs; split late").
 
 Fix what fails: move a statement or test to its layer, cut the repeat and
 link up to the kept one, add the missing ID or test, fix the dangling
