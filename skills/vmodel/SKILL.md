@@ -120,7 +120,8 @@ A user can download the current result as CSV.
 ```
 
 A test names the full ID in a comment directly above the test or group, in
-the language's comment syntax; several IDs are comma-separated:
+the language's comment syntax; several IDs of one layer are comma-separated,
+and each layer takes its own line:
 
 ```py
 # req: export/csv-download
