@@ -89,7 +89,7 @@ grows the same way, and every limit is a line count (`wc -l`):
 
 **IMPORTANT: a statement that spans modules goes up a scope.** A requirement,
 architecture or design statement that involves more than one module moves to
-the lowest scope that holds them all: a parent module, usually the project.
+the lowest scope that holds them all: a parent module, or the project.
 
 A split changes the file path, so it changes IDs. Update the test markers in
 the same change, as a mechanical rename. Never reword the slug itself.
