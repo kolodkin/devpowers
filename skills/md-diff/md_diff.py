@@ -1,17 +1,12 @@
-"""Write one self-contained HTML page of a branch's Markdown changes: a file
-list, then each file's diff with line numbers and a Viewed checkbox (kept in
-the viewer's localStorage per PR, and cleared for a file whose diff changes).
-Published as a claude.ai artifact declaring `comments: {composer_only: true}`,
-each line gets a + button that opens the shell's comment composer on it; a
-line's id (`<file>-n<new line>`, `<file>-o<old line>` when removed) names it.
+"""Write one self-contained HTML page of a branch's Markdown changes.
+
+See SKILL.md beside this file — "How the page behaves".
 
     python3 md_diff.py --pr 177 --pr-title "..." \\
         --pr-url https://github.com/OWNER/REPO/pull/177 --out .md-diff/index.html
 
-The page shell, CSS and JS live in `template.html` beside this file, as
-`string.Template` placeholders (`$pr`, `$items`, `$sections`, ...).
-
-The same branch, base and arguments always give the same bytes."""
+Fills `template.html` (page shell, CSS, JS) via `string.Template`.
+"""
 
 from __future__ import annotations
 

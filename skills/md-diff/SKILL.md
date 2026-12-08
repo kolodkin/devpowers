@@ -5,11 +5,9 @@ description: Use when the user wants to review only the Markdown (docs) changes 
 
 # Markdown-only diff page
 
-GitHub's Files changed view has no reliable way to show only `.md` files, so
-this builds a page that does. `md_diff.py` (beside this file) fills
-`template.html` from
-`git diff BASE...HEAD -- '*.md'`: the same branch, base and arguments always
-give the same bytes.
+GitHub's Files changed view can't show only `.md` files, so `md_diff.py`
+fills `template.html` (both beside this file) from
+`git diff BASE...HEAD -- '*.md'`. Same branch, base and arguments, same bytes.
 
 ## Steps
 
@@ -39,16 +37,16 @@ give the same bytes.
      `declare_capabilities` with
      `{"comments": {"composer_only": true, "customAnchors": true}}`, which
      turns on per-line comments;
-   - again for the same PR (after new commits): pass the artifact's `slug`
-     and its live `base_version`, so the link stays the same. The
-     declaration carries over.
+   - after new commits: rebuild, then pass the artifact's `slug` and live
+     `base_version`, so the link stays the same (the declaration carries
+     over).
 
 4. Reply with the link and one line: file count and +/− lines.
 
 ## A comment sent to Claude
 
-The reviewer clicks a line's numbers, writes, and presses **Send to Claude**. The session that published the page
-wakes with the artifact and the thread.
+The reviewer clicks a line's numbers, writes, and presses **Send to Claude**;
+the publishing session wakes with the artifact and the thread.
 
 1. `read_comments` with the thread: its anchor label names the file and the
    line (`docs/user_guide/hooks.md, added line 47`; an older thread's label
@@ -62,9 +60,8 @@ wakes with the artifact and the thread.
 
 ## How the page behaves
 
-- File list first (`docs/requirements`, `user_guide`, `architecture`,
-  `designs`, then the rest), then one
-  section per file with old and new line numbers.
+- File list (`docs/requirements`, `user_guide`, `architecture`, `designs`,
+  then the rest), then one section per file with old and new line numbers.
 - **Viewed** collapses a file, ticks it in the list and scrolls to the next.
   Ticks live in the viewer's browser (`localStorage`, one key per PR). A tick
   is tied to that file's diff, so a new commit clears only the files it
@@ -73,6 +70,5 @@ wakes with the artifact and the thread.
   claude.ai's comment composer on that line and highlights the line while the
   composer is open. The page places the pins itself, so nothing else on it
   opens a comment; threads are claude.ai's own.
-- The page is a snapshot of HEAD when it was built: rebuild and republish
-  after new commits. A comment stays on its row id, so a pin can land on
-  another line once lines above it shift.
+- A comment stays on its row id (`<file>-n<new line>`, `-o<old line>` when
+  removed), so a pin can land on another line once lines above it shift.
