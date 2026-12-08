@@ -6,7 +6,8 @@ description: Use when the user wants to review only the Markdown (docs) changes 
 # Markdown-only diff page
 
 GitHub's Files changed view has no reliable way to show only `.md` files, so
-this builds a page that does. `md_diff.py` (beside this file) writes it from
+this builds a page that does. `md_diff.py` (beside this file) fills
+`template.html` from
 `git diff BASE...HEAD -- '*.md'`: the same branch, base and arguments always
 give the same bytes.
 
