@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PR $pr docs diff</title>
+<title>PR $pr vmodel diff</title>
+<meta name="claude:search" content="A diff review page for the docs and tests of one pull request. A dropdown switches between every Markdown file, files that name a requirement with that requirement highlighted, and docs and tests that name none. Each file has a Viewed checkbox and per-line comments.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -52,11 +53,17 @@ li.done::before{content:"✓";color:var(--grn);font-weight:800;margin-right:8px}
 .can-comment .cm{display:block}.can-comment tr[data-comment-target] td:nth-child(-n+2){cursor:pointer}
 .diff tr:has(td:nth-child(-n+2):hover) .cm,.cm:focus-visible{opacity:1;transform:scale(1)}
 .diff tr.sel td{background-image:linear-gradient(var(--selbg),var(--selbg))}.diff tr.sel td:first-child{box-shadow:inset 3px 0 var(--selbar)}
+[hidden]{display:none!important}
+.pick{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0 0}
+.pick select{font:inherit;font-weight:600;color:var(--ink);background:var(--bg);border:2px solid var(--rule);padding:0 12px;min-height:44px;max-width:100%}
+.diff tr.hl td:last-child{box-shadow:inset 4px 0 var(--selbar);background-image:linear-gradient(var(--selbg),var(--selbg))}
 .prog button{font:inherit;color:var(--ink);background:none;border:1px solid var(--line);padding:4px 10px;margin-left:12px;cursor:pointer;min-height:32px}
 </style></head><body>
-<header class="band"><h1>Docs changed in PR $pr</h1>
-<p class="lede">Only the Markdown files of <a href="$pr_url">$pr_title</a>, against $base. Doc folders first (requirements, user guide, architecture, designs), then the rest.</p>
-<p class="tot"><span>$count files</span><span class="pa">+$added</span><span class="pd">−$removed</span></p>
+<header class="band"><h1>V-model diff of PR $pr</h1>
+<p class="lede">Docs and tests of <a href="$pr_url">$pr_title</a>, against $base. Doc folders first (requirements, user guide, architecture, designs), then the rest.</p>
+<p class="pick"><select id="view" aria-label="View"><option value="md">MD diff: every Markdown file</option><option value="req">Req diff: files that name a requirement</option><option value="non">Non-req diff: docs and tests that name none</option></select>
+<select id="req" aria-label="Requirement" hidden><option value="">All requirements</option>$reqs</select></p>
+<p class="tot"><span id="tc"></span><span class="pa" id="ta"></span><span class="pd" id="td"></span></p>
 <p class="prog" id="prog" aria-live="polite"></p></header>
 <main class="band" style="padding-top:0"><nav id="files" aria-label="Files"><ol>$items</ol></nav>$sections</main>
 <script>{
@@ -75,9 +82,18 @@ function paint(){
 }
 for(const b of boxes)b.addEventListener('change',()=>{
   if(b.checked)seen[b.dataset.f]=b.dataset.h;else delete seen[b.dataset.f];save();paint();
-  if(b.checked){const next=document.getElementById(b.dataset.f).nextElementSibling;if(next&&next.tagName==='SECTION')next.scrollIntoView({block:'start'})}
+  if(b.checked){let next=document.getElementById(b.dataset.f).nextElementSibling;while(next&&next.hidden)next=next.nextElementSibling;if(next&&next.tagName==='SECTION')next.scrollIntoView({block:'start'})}
 });
 paint();
+// The view filters whole files; a requirement only adds the highlight and narrows Req diff to the files showing it.
+const view=document.getElementById('view'),req=document.getElementById('req');
+function show(){const v=view.value,r=v==='req'?req.value:'';req.hidden=v!=='req';let n=0,a=0,d=0;
+  for(const s of document.querySelectorAll('main section')){const m=s.dataset.md==='1',q=s.dataset.req==='1';
+    const on=v==='md'?m:v==='non'?!q:r?[...s.querySelectorAll('tr[data-req]')].some(t=>t.dataset.req.split(' ').includes(r)):q;
+    s.hidden=!on;document.querySelector('li[data-f="'+s.id+'"]').hidden=!on;if(on){n++;a+=+s.dataset.add;d+=+s.dataset.del}}
+  for(const t of document.querySelectorAll('tr[data-req]'))t.classList.toggle('hl',v==='req'&&(!r||t.dataset.req.split(' ').includes(r)));
+  tc.textContent=n+' files';ta.textContent='+'+a;td.textContent='−'+d}
+view.onchange=req.onchange=show;show();
 // A click on a line's numbers opens claude.ai's comment composer on that line and
 // highlights it while the composer is open (absent outside claude.ai). The page
 // anchors comments itself (customAnchors), so nothing else on it opens one.

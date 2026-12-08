@@ -1,13 +1,16 @@
 ---
-name: md-diff
-description: Use when the user wants to review only the Markdown (docs) changes of a branch or pull request, e.g. "md diff", "docs-only diff", "show me the .md changes of the PR", and when a comment sent to Claude arrives on such a page. Builds one HTML page of the .md diffs with a file list, per-file Viewed checkboxes and per-line comments, and publishes it as a claude.ai artifact.
+name: vmodel-diff
+description: Use when the user wants to review the docs and tests of a branch or pull request, by Markdown file or by requirement, e.g. "vmodel diff", "md diff", "req diff", "docs-only diff", "show me the .md changes of the PR", "what changed for this requirement", and when a comment sent to Claude arrives on such a page. Builds one HTML page of the doc and test diffs with a view dropdown (MD, Req, Non-req), a file list, per-file Viewed checkboxes and per-line comments, and publishes it as a claude.ai artifact.
 ---
 
-# Markdown-only diff page
+# V-model diff page
 
-GitHub's Files changed view can't show only `.md` files, so `md_diff.py`
-fills `template.html` (both beside this file) from
-`git diff BASE...HEAD -- '*.md'`. Same branch, base and arguments, same bytes.
+GitHub's Files changed view can't show only the docs, or only what belongs to
+one requirement, so `vmodel_diff.py` fills `template.html` (both beside this
+file) from `git diff BASE...HEAD`, keeping `.md` files, test files (by path:
+`tests/`, `e2e/`, `test_*`, `*.test.*`, `*.spec.*`) and any file with a
+`req:` marker (`devpowers:vmodel`). Other source code is left out. Same
+branch, base and arguments, same bytes.
 
 ## Steps
 
@@ -20,20 +23,21 @@ fills `template.html` (both beside this file) from
    git branch --show-current
    ```
 
-2. Write the page. `.md-diff/` is a scratch folder: add `.md-diff/` to
+2. Write the page. `.vmodel-diff/` is a scratch folder: add `.vmodel-diff/` to
    `.git/info/exclude` if it is not there, and never commit it.
 
    ```bash
-   python3 md_diff.py \
-     --pr NUMBER --pr-title "TITLE" --pr-url URL --out .md-diff/index.html
+   python3 vmodel_diff.py \
+     --pr NUMBER --pr-title "TITLE" --pr-url URL --out .vmodel-diff/index.html
    ```
 
    `--base` defaults to `origin/main`; pass `--base origin/BRANCH` for
-   another default branch.
+   another default branch, and `--docs-root DIR` when the docs root is not
+   `docs` (a requirement ID is the page's path under it).
 
 3. Publish it with the claude-artifacts `publish_files` tool, the file
-   `.md-diff/index.html` served as `index.html`:
-   - first time: title `PR NUMBER docs diff`, icon `document`; then
+   `.vmodel-diff/index.html` served as `index.html`:
+   - first time: title `PR NUMBER vmodel diff`, icon `document`; then
      `declare_capabilities` with
      `{"comments": {"composer_only": true, "customAnchors": true}}`, which
      turns on per-line comments;
@@ -60,6 +64,16 @@ the publishing session wakes with the artifact and the thread.
 
 ## How the page behaves
 
+- A dropdown picks the view; each shows whole file diffs:
+  - **MD diff**: every `.md` file.
+  - **Req diff**: files that name a requirement. A second dropdown picks one
+    requirement seen in the diff, or all: it narrows the page to the files
+    showing that requirement and highlights it. In a doc the highlight runs
+    from the `req:` marker to the next marker or heading; in a test it is the
+    marker line only.
+  - **Non-req diff**: docs and tests that name no requirement.
+- A marker outside the diff's context lines is not highlighted, and a deleted
+  file counts as naming no requirement.
 - File list (`docs/requirements`, `user_guide`, `architecture`, `designs`,
   then the rest), then one section per file with old and new line numbers.
 - **Viewed** collapses a file, ticks it in the list and scrolls to the next.
