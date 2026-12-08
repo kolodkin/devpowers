@@ -68,11 +68,12 @@ the publishing session wakes with the artifact and the thread.
   - **MD diff**: every `.md` file.
   - **Req diff**: files that name a requirement. A second dropdown picks one
     requirement seen in the diff, or all: it narrows the page to the files
-    showing that requirement and highlights it. In a doc the highlight runs
+    naming that requirement anywhere and highlights it. In a doc the highlight runs
     from the `req:` marker to the next marker or heading; in a test it is the
     marker line only.
   - **Non-req diff**: docs and tests that name no requirement.
-- A marker outside the diff's context lines is not highlighted, and a deleted
+- A marker outside the diff's context lines is not highlighted or listed in
+  the dropdown (its file still shows under **All**), and a deleted
   file counts as naming no requirement.
 - File list (`docs/requirements`, `user_guide`, `architecture`, `designs`,
   then the rest), then one section per file with old and new line numbers.

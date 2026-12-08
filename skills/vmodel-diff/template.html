@@ -85,11 +85,11 @@ for(const b of boxes)b.addEventListener('change',()=>{
   if(b.checked){let next=document.getElementById(b.dataset.f).nextElementSibling;while(next&&next.hidden)next=next.nextElementSibling;if(next&&next.tagName==='SECTION')next.scrollIntoView({block:'start'})}
 });
 paint();
-// The view filters whole files; a requirement only adds the highlight and narrows Req diff to the files showing it.
+// The view filters whole files; a requirement only adds the highlight and narrows Req diff to the files naming it.
 const view=document.getElementById('view'),req=document.getElementById('req');
 function show(){const v=view.value,r=v==='req'?req.value:'';req.hidden=v!=='req';let n=0,a=0,d=0;
-  for(const s of document.querySelectorAll('main section')){const m=s.dataset.md==='1',q=s.dataset.req==='1';
-    const on=v==='md'?m:v==='non'?!q:r?[...s.querySelectorAll('tr[data-req]')].some(t=>t.dataset.req.split(' ').includes(r)):q;
+  for(const s of document.querySelectorAll('main section')){const m=s.dataset.md==='1',q=s.dataset.reqs?s.dataset.reqs.split(' '):[];
+    const on=v==='md'?m:v==='non'?!q.length:r?q.includes(r):q.length>0;
     s.hidden=!on;document.querySelector('li[data-f="'+s.id+'"]').hidden=!on;if(on){n++;a+=+s.dataset.add;d+=+s.dataset.del}}
   for(const t of document.querySelectorAll('tr[data-req]'))t.classList.toggle('hl',v==='req'&&(!r||t.dataset.req.split(' ').includes(r)));
   tc.textContent=n+' files';ta.textContent='+'+a;td.textContent='−'+d}

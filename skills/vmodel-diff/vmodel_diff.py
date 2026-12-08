@@ -136,7 +136,7 @@ def page(files: list[dict], pr: str, pr_title: str, pr_url: str, key: str, base:
         for f in files
     )
     sections = "".join(
-        f'<section id="{anchor(f["path"])}" data-md="{int(f["path"].endswith(".md"))}" data-req="{int(bool(f["marks"]))}"'
+        f'<section id="{anchor(f["path"])}" data-md="{int(f["path"].endswith(".md"))}" data-reqs="{" ".join(sorted({i for ids in f["marks"].values() for i in ids}))}"'
         f' data-add="{f["add"]}" data-del="{f["del"]}"><h2><span>{html.escape(f["path"])}</span><span class="hr">'
         f"{counts(f, 'new file · ')}"
         f'<label class="vw"><input type="checkbox" data-f="{anchor(f["path"])}" data-h="{digest(f)}"> Viewed</label>'
