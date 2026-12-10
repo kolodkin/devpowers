@@ -5,40 +5,42 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a careful reviewer's printout, plain and exact.
-   IDEA: a Swiss timetable of changes, files as stops, lines as departures.
-   PICTURE: the diff tables themselves, large and readable.
-   COLOUR and TYPE: white and black, signal red for removals, one green for additions; Archivo + JetBrains Mono.
-   LAYOUT: strict left edge, thick top rule, file list then one section per file. */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#666,#9a9a9a);--rule:light-dark(#111,#eee);--line:light-dark(#e6e6e6,#262626);--red:#e4002b;--addbg:light-dark(#e9f7ee,#0f2a19);--delbg:light-dark(#fde8ec,#33121a);--hbg:light-dark(#f3f3f3,#1a1a1a);--grn:light-dark(#0a7a3c,#4fd18b);--selbg:light-dark(rgb(255 196 0/.35),rgb(255 196 0/.22));--selbar:light-dark(#d29b00,#f5c542)}
+/* LAYOUT: liquid glass. Soft colour blobs behind, the title straight on them, then frosted panels: the file list and one per file. */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#0b0d13);--ink:light-dark(#0f1420,#eef1f7);--mute:light-dark(#566074,#9aa3b5);--line:light-dark(rgb(15 20 32/.1),rgb(255 255 255/.1));
+--glass:light-dark(rgb(255 255 255/.5),rgb(40 46 60/.45));--edge:light-dark(rgb(255 255 255/.85),rgb(255 255 255/.16));--shadow:light-dark(rgb(30 50 90/.14),rgb(0 0 0/.5));--pane:light-dark(rgb(255 255 255/.62),rgb(8 10 16/.45));
+--blob1:light-dark(#9ec5ff,#1d3f8a);--blob2:light-dark(#ffc2e2,#6b1f55);--blob3:light-dark(#b8f3d8,#0f5a4a);
+--red:light-dark(#d1002a,#ff6b86);--grn:light-dark(#0a7a3c,#4fd18b);--addbg:light-dark(rgb(22 163 74/.16),rgb(74 222 128/.16));--delbg:light-dark(rgb(228 0 43/.12),rgb(255 90 120/.2));--hbg:light-dark(rgb(15 20 32/.05),rgb(255 255 255/.06));--selbg:light-dark(rgb(255 196 0/.35),rgb(255 196 0/.22));--selbar:light-dark(#d29b00,#f5c542)}
+@media(prefers-reduced-transparency:reduce){:root{--glass:light-dark(#fff,#1b1f29);--pane:light-dark(#fff,#0e1017)}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(60vmax 60vmax at 8% 0%,var(--blob1),transparent 60%),radial-gradient(50vmax 50vmax at 100% 20%,var(--blob2),transparent 60%),radial-gradient(60vmax 60vmax at 40% 110%,var(--blob3),transparent 60%)}
+#files ol,main section,.pick select,.vw,.prog button{background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border:1px solid var(--edge);box-shadow:0 10px 40px var(--shadow),inset 0 1px 0 var(--edge);border-radius:24px}
+.pick select,.vw,.prog button{border-radius:999px;box-shadow:0 4px 16px var(--shadow),inset 0 1px 0 var(--edge)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
 html{scroll-padding-top:16px}
 .band{padding:clamp(28px,4vw,64px) max(5vw,16px);max-width:1240px;margin:0 auto}
-header{border-top:8px solid var(--rule)}
 h1{font-size:clamp(32px,5vw,52px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0 0 12px;text-wrap:balance}
 .lede{margin:0;color:var(--mute);max-width:70ch}
 .lede a{color:var(--ink)}
 .tot{font-size:clamp(28px,4vw,40px);font-weight:800;font-stretch:112%;margin:20px 0 0;display:flex;gap:24px}
 .pa{color:var(--grn);font-weight:700}.pd{color:var(--red);font-weight:700}
-#files ol{list-style:none;padding:0;margin:16px 0 0;border-top:2px solid var(--rule)}
-#files li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#files ol{list-style:none;padding:4px 20px;margin:16px 0 0}
+#files li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}#files li:last-child{border:0}
 #files a{color:var(--ink);font-weight:600;text-decoration:none;overflow-wrap:anywhere}#files a:hover,#files a:focus-visible{text-decoration:underline}
 .n{color:var(--mute);font-size:14px;white-space:nowrap}
-h2{font-size:20px;font-weight:800;margin:0 0 12px;padding-top:12px;border-top:4px solid var(--rule);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;overflow-wrap:anywhere}
-section{margin-top:48px}
-.scroll{overflow-x:auto;border:1px solid var(--line)}
+h2{font-size:20px;font-weight:800;margin:0 0 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;overflow-wrap:anywhere}
+section{margin-top:28px;padding:16px 20px}section.done h2{margin:0}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--pane)}
 table.diff{border-collapse:collapse;width:100%;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none}
 .diff td{padding:0 10px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}
 .diff td:nth-child(-n+2){width:1%;text-align:right;color:var(--mute);white-space:nowrap;user-select:none;padding:0 6px}
 .diff tr.a td:last-child{background-color:var(--addbg)}.diff tr.d td:last-child{background-color:var(--delbg)}
 .diff tr.a td:nth-child(2){color:var(--grn)}.diff tr.d td:first-child{color:var(--red)}
 .diff tr.h td{background:var(--hbg);color:var(--mute);padding:4px 10px}
-.top{display:inline-block;margin-top:10px;color:var(--mute);font-size:14px;padding:12px 0}
+.top{display:inline-block;margin-top:4px;color:var(--mute);font-size:14px;padding:12px 0 0}
 @media(max-width:600px){.diff td{padding:0 6px}}
 .hr{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-.vw{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer;min-height:44px;padding:0 12px;border:1px solid var(--line)}
+.vw{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer;min-height:44px;padding:0 16px}
 .vw input{width:18px;height:18px;accent-color:var(--grn);margin:0}
 .vw:has(input:checked){border-color:var(--grn);color:var(--grn)}
 section.done .scroll,section.done .top{display:none}
@@ -55,9 +57,9 @@ li.done::before{content:"✓";color:var(--grn);font-weight:800;margin-right:8px}
 .diff tr.sel td{background-image:linear-gradient(var(--selbg),var(--selbg))}.diff tr.sel td:first-child{box-shadow:inset 3px 0 var(--selbar)}
 [hidden]{display:none!important}
 .pick{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0 0}
-.pick select{font:inherit;font-weight:600;color:var(--ink);background:var(--bg);border:2px solid var(--rule);padding:0 12px;min-height:44px;max-width:100%}
+.pick select{font:inherit;font-weight:600;color:var(--ink);padding:0 16px;min-height:44px;max-width:100%}
 .diff tr.hl td:last-child{box-shadow:inset 4px 0 var(--selbar);background-image:linear-gradient(var(--selbg),var(--selbg))}
-.prog button{font:inherit;color:var(--ink);background:none;border:1px solid var(--line);padding:4px 10px;margin-left:12px;cursor:pointer;min-height:32px}
+.prog button{font:inherit;color:var(--ink);padding:4px 14px;margin-left:12px;cursor:pointer;min-height:32px}
 </style></head><body>
 <header class="band"><h1>V-model diff of PR $pr</h1>
 <p class="lede">Docs and tests of <a href="$pr_url">$pr_title</a>, against $base. Doc folders first (requirements, user guide, architecture, designs), then the rest.</p>
