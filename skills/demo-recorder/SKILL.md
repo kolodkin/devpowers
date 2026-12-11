@@ -125,13 +125,20 @@ outro_subtitle: repo or command to remember
 Browser steps (each may add `pause: <seconds>`, default 0.6):
 `goto: url` · `caption: text` · `hide_caption` · `click: selector` · `hover: selector` ·
 `type: {selector, text, delay?, clear?}` · `press: Enter` · `select: {selector, value}` ·
-`scroll: pixels` · `wait: seconds` · `wait_for: selector` · `highlight: selector` · `eval: js`.
+`scroll: pixels` · `wait: seconds` · `wait_for: selector` · `highlight: selector` · `eval: js` ·
+`run: cmd` (a real shell command while the page is on screen, e.g. an API call the page reacts
+to; fails the recording on a non-zero exit) · `dialog: text` (answers the next native
+alert/confirm/prompt, which the video cannot show — caption it).
+Reach into an iframe with `iframe.sel >> internal:control=enter-frame >> inner.sel`.
 Scene options: `url`, `wait_until`, `hold` (seconds to linger at the end, default 1).
 
 Terminal steps: `run: cmd` (options: `output`, `max_lines`, `line_delay`, `stderr`,
 `timeout`, `delay` per typed char) · `type_only: cmd` · `comment: text` · `clear` ·
 `caption` · `hide_caption` · `wait`.
 Scene options: `window_title`, `cwd`, `env`, `prompt`, `font_size`, `theme`, `cols`.
+
+`$VAR` / `${VAR}` anywhere in the scenario is expanded from the environment (unset names stay
+as written), for values only known at record time such as a session URL.
 
 ## Terminal mock
 

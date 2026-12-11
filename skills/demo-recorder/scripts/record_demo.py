@@ -78,6 +78,9 @@ class Recorder:
             return loc
         x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
         self.page.mouse.move(x, y, steps=25)
+        # over an iframe the page gets no mousemove, so place the dot directly
+        self.page.evaluate("([x, y]) => { const c = document.getElementById('__demo_cursor');"
+                           " if (c) { c.style.left = x + 'px'; c.style.top = y + 'px'; } }", [x, y])
         self.mouse = (x, y)
         self.sleep(0.25)
         return loc
@@ -124,6 +127,10 @@ class Recorder:
             self.move_to(arg)
         elif kind == "eval":
             p.evaluate(arg)
+        elif kind == "run":  # a real command while the page is on screen, e.g. an API call the page reacts to
+            subprocess.run(arg, shell=True, check=True, capture_output=True, text=True, timeout=120)
+        elif kind == "dialog":  # answer the next alert/confirm/prompt (native dialogs are not in the video)
+            p.once("dialog", lambda d: d.accept(str(arg)))
         else:
             raise ValueError(f"unknown browser step: {kind}")
         self.sleep(float(step.get("pause", 0.6)))
@@ -145,7 +152,7 @@ class Recorder:
           <span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span>
           <span style="margin-left:10px">{title}</span></div><div id="t"></div></div>
           <script>{js}</script><script>
-          const term = new Terminal({{fontSize:{scene.get('font_size', 18)}, cols:{scene.get('cols', 100)},
+          var term = new Terminal({{fontSize:{scene.get('font_size', 18)}, cols:{scene.get('cols', 100)},
             cursorBlink:true, convertEol:true,
             fontFamily:'DejaVu Sans Mono, Menlo, monospace', theme:{json.dumps(theme)}}});
           term.open(document.getElementById('t'));
@@ -237,7 +244,7 @@ def main():
     ap.add_argument("--gif", action="store_true", help="also write a GIF next to the MP4")
     args = ap.parse_args()
 
-    sc = yaml.safe_load(Path(args.scenario).read_text())
+    sc = yaml.safe_load(os.path.expandvars(Path(args.scenario).read_text()))
     w, h = sc.get("viewport", [1280, 720])
     work = tempfile.mkdtemp(prefix="demo_")
     with sync_playwright() as pw:
