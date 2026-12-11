@@ -19,7 +19,7 @@ Scenario format (see SKILL.md for every step type):
         steps:
           - run: "ls -la"
 """
-import argparse, html, json, os, shutil, subprocess, sys, tempfile, time
+import argparse, html, json, os, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 import yaml
@@ -30,7 +30,7 @@ ASSETS = HERE.parent / "assets"
 
 CURSOR_JS = r"""
 (() => {
-  if (document.getElementById('__demo_cursor')) return;
+  if (window.top !== window || document.getElementById('__demo_cursor')) return;  // not once per iframe
   const c = document.createElement('div');
   c.id = '__demo_cursor';
   Object.assign(c.style, {position:'fixed', left:'-40px', top:'-40px', width:'22px', height:'22px',
@@ -62,7 +62,7 @@ align-items:center;justify-content:center;background:{bg};color:#fff;font-family
 
 class Recorder:
     def __init__(self, page, speed=1.0):
-        self.page, self.speed, self.mouse = page, speed, (0, 0)
+        self.page, self.speed, self.wait_until = page, speed, "networkidle"
 
     def sleep(self, s):
         self.page.wait_for_timeout(int(s * 1000 / self.speed))
@@ -81,9 +81,20 @@ class Recorder:
         # over an iframe the page gets no mousemove, so place the dot directly
         self.page.evaluate("([x, y]) => { const c = document.getElementById('__demo_cursor');"
                            " if (c) { c.style.left = x + 'px'; c.style.top = y + 'px'; } }", [x, y])
-        self.mouse = (x, y)
         self.sleep(0.25)
         return loc
+
+    def common_step(self, kind, arg):
+        """caption / hide_caption / wait, the same in every scene; False for any other kind."""
+        if kind == "caption":
+            self.caption(arg)
+        elif kind == "hide_caption":
+            self.caption("")
+        elif kind == "wait":
+            self.sleep(float(arg))
+        else:
+            return False
+        return True
 
     # ---- browser steps -------------------------------------------------
     def browser_step(self, step):
@@ -91,12 +102,10 @@ class Recorder:
         if isinstance(step, str):
             step = {step: None}
         (kind, arg), = [(k, v) for k, v in step.items() if k != "pause"]
-        if kind == "goto":
-            p.goto(arg, wait_until="networkidle")
-        elif kind == "caption":
-            self.caption(arg)
-        elif kind == "hide_caption":
-            self.caption("")
+        if self.common_step(kind, arg):
+            pass
+        elif kind == "goto":
+            p.goto(arg, wait_until=self.wait_until)
         elif kind == "click":
             self.move_to(arg).click()
         elif kind == "hover":
@@ -116,8 +125,6 @@ class Recorder:
             for _ in range(10):
                 p.mouse.wheel(0, dy / 10)
                 p.wait_for_timeout(35)
-        elif kind == "wait":
-            self.sleep(float(arg))
         elif kind == "wait_for":
             p.locator(arg).first.wait_for(timeout=30000)
         elif kind == "highlight":
@@ -128,7 +135,9 @@ class Recorder:
         elif kind == "eval":
             p.evaluate(arg)
         elif kind == "run":  # a real command while the page is on screen, e.g. an API call the page reacts to
-            subprocess.run(arg, shell=True, check=True, capture_output=True, text=True, timeout=120)
+            r = subprocess.run(os.path.expandvars(arg), shell=True, capture_output=True, text=True, timeout=120)
+            if r.returncode:
+                sys.exit(f"run step failed ({r.returncode}): {arg}\n{r.stdout}{r.stderr}")
         elif kind == "dialog":  # answer the next alert/confirm/prompt (native dialogs are not in the video)
             p.once("dialog", lambda d: d.accept(str(arg)))
         else:
@@ -170,7 +179,7 @@ class Recorder:
 
     def terminal_step(self, step):
         if isinstance(step, str):
-            step = {"run": step}
+            step = {step: None} if step in ("clear", "hide_caption") else {"run": step}
         kind = next(k for k in step if k != "pause")
         arg = step[kind]
         if kind in ("run", "type_only"):
@@ -196,12 +205,8 @@ class Recorder:
                     self.tw(ln + "\r\n")
                     self.sleep(per_line)
             self.tw(self.prompt)
-        elif kind == "caption":
-            self.caption(arg)
-        elif kind == "hide_caption":
-            self.caption("")
-        elif kind == "wait":
-            self.sleep(float(arg))
+        elif self.common_step(kind, arg):
+            pass
         elif kind == "clear":
             self.tw("\x1b[2J\x1b[H" + self.prompt)
         elif kind == "comment":
@@ -244,7 +249,7 @@ def main():
     ap.add_argument("--gif", action="store_true", help="also write a GIF next to the MP4")
     args = ap.parse_args()
 
-    sc = yaml.safe_load(os.path.expandvars(Path(args.scenario).read_text()))
+    sc = yaml.safe_load(Path(args.scenario).read_text())
     w, h = sc.get("viewport", [1280, 720])
     work = tempfile.mkdtemp(prefix="demo_")
     with sync_playwright() as pw:
@@ -255,7 +260,6 @@ def main():
         ctx.add_init_script(CURSOR_JS)
         page = ctx.new_page()
         rec = Recorder(page, args.speed)
-        t0 = time.time()
         page.set_content("<body style='margin:0;background:#141824'></body>")
         if sc.get("title"):
             rec.title_card({"title": sc["title"], "subtitle": sc.get("subtitle", ""),
@@ -272,8 +276,10 @@ def main():
                 for st in scene.get("steps", []):
                     rec.terminal_step(st)
             else:
+                rec.wait_until = scene.get("wait_until", "networkidle")
                 if scene.get("url"):
-                    page.goto(scene["url"], wait_until=scene.get("wait_until", "networkidle"))
+                    # env expansion only here and in `run:`, so a secret never lands in typed text
+                    page.goto(os.path.expandvars(scene["url"]), wait_until=rec.wait_until)
                     page.mouse.move(w / 2, h / 2)
                     rec.sleep(0.8)
                 for st in scene.get("steps", []):
@@ -282,14 +288,12 @@ def main():
             rec.sleep(float(scene.get("hold", 1.0)))
         if sc.get("outro"):
             rec.title_card({"title": sc["outro"], "subtitle": sc.get("outro_subtitle", ""), "duration": 2.5})
-        lead_in = 0.0
         video_path = page.video.path()
         ctx.close()
         browser.close()
 
     raw = Path(work) / "raw.mp4"
-    # webm -> mp4; trim the blank first frames Playwright records before the first paint
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video_path, "-ss", str(lead_in),
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video_path,
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
                     "-r", "30", str(raw)], check=True)
     dur = probe_duration(str(raw))

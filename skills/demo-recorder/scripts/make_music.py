@@ -59,11 +59,7 @@ def main():
     out = out[:total]
     # simple one-pole lowpass for warmth
     alpha = 0.18
-    y = np.empty_like(out)
-    acc = 0.0
-    for k in range(len(out)):
-        acc += alpha * (out[k] - acc)
-        y[k] = acc
+    y = np.convolve(out, alpha * (1 - alpha) ** np.arange(128))[:len(out)]
     y /= np.max(np.abs(y)) + 1e-9
     y *= 0.8
     stereo = np.stack([y, np.roll(y, int(0.012 * SR))], axis=1)
