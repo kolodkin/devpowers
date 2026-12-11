@@ -27,15 +27,16 @@ deliberate local run can override with `CLAUDEAI_ALLOW_LOCAL=1`.
 ## Start
 
 ```bash
-claudeai/run.sh
+claudeai/run.sh                  # all services
+claudeai/run.sh --__SVC__ ...    # only the services the task needs
 ```
 
-Idempotently starts (reusing anything already up, installing anything missing),
+Start only what the task needs. Idempotently starts (reusing anything already up, installing anything missing),
 with the same credentials as the CI services in `__CI_FILE__`:
 
 1. **__SVC__** — `:__PORT__` (__CREDENTIALS__)
 
-Prints `[run] all services up` on success. A failure exits non-zero with a
+Prints `[run] up: <services>` on success. A failure exits non-zero with a
 `[<svc>] error:` line pointing at its log under `.cache/`.
 
 ## Use
@@ -47,7 +48,7 @@ __TEST_COMMAND__
 ## Stop
 
 ```bash
-claudeai/run.sh stop   # reverse dependency order
+claudeai/run.sh stop [--<svc> ...]   # all, or only these; reverse dependency order
 ```
 
 ## If a service won't start

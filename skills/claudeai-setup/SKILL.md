@@ -19,12 +19,12 @@ skill, so a cloud session can start the services CI gets from Docker.
 
 ## What it produces
 
-| File                                   | From template                     | Role                                            |
-|----------------------------------------|-----------------------------------|-------------------------------------------------|
-| `claudeai/_guard.sh`                   | `templates/_guard.sh` (as is)     | Refuses to run outside the web container        |
-| `claudeai/setup_<svc>.sh`              | `templates/setup_service.sh`      | One per service: reuse, install, start, `stop`  |
-| `claudeai/run.sh`                      | `templates/run.sh`                | Only entry point: start all, `stop` in reverse  |
-| `.claude/skills/claudeai-run/SKILL.md` | `templates/claudeai-run.SKILL.md` | Tells future sessions how to start and use them |
+| File                                   | From template                     | Role                                                        |
+|----------------------------------------|-----------------------------------|-------------------------------------------------------------|
+| `claudeai/_guard.sh`                   | `templates/_guard.sh` (as is)     | Refuses to run outside the web container                    |
+| `claudeai/setup_<svc>.sh`              | `templates/setup_service.sh`      | One per service: reuse, install, start, `stop`              |
+| `claudeai/run.sh`                      | `templates/run.sh`                | Only entry point: start all or `--<svc>`, `stop` in reverse |
+| `.claude/skills/claudeai-run/SKILL.md` | `templates/claudeai-run.SKILL.md` | Tells future sessions how to start and use them             |
 
 Keep this shape. There is no `claudeai/setup.sh`: `run.sh` installs whatever
 is missing, so first-time setup and per-session restart are one command. Each
@@ -75,7 +75,7 @@ Copy the templates into `claudeai/`, fill them in, `chmod +x` all but
   script, idempotent. It runs on every `run.sh`, also when the server was
   already up.
 - **Steps that need several services** (schema migrations): the slot in
-  `run.sh`, after the start loop.
+  `run.sh`, after the start loop, run only when all of them were selected.
 - **Tests need connection env vars**: add `claudeai/env.sh` with `export`
   lines mirroring CI, and have the project skill say to `source` it.
 
@@ -84,8 +84,9 @@ Add `.cache/` to `.gitignore`.
 ## 4. Verify
 
 ```bash
-claudeai/run.sh            # installs, ends with "[run] all services up"
+claudeai/run.sh            # installs, ends with "[run] up: <all services>"
 claudeai/run.sh stop
+claudeai/run.sh --<svc>    # starts only that service
 claudeai/run.sh            # restarts from the installed state, no downloads
 claudeai/run.sh            # second run: every service "already up"
 ```
