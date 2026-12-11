@@ -14,11 +14,16 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(60vmax 60vmax at 8% 0%,var(--blob1),transparent 60%),radial-gradient(50vmax 50vmax at 100% 20%,var(--blob2),transparent 60%),radial-gradient(60vmax 60vmax at 40% 110%,var(--blob3),transparent 60%)}
-#files ol,main section,.pick select,.vw,.prog button{background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border:1px solid var(--edge);box-shadow:0 10px 40px var(--shadow),inset 0 1px 0 var(--edge);border-radius:24px}
-.pick select,.vw,.prog button{border-radius:999px;box-shadow:0 4px 16px var(--shadow),inset 0 1px 0 var(--edge)}
+#files ol,main section,.pick select,.vw,.prog button,.bar,.bar select,.tg{background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border:1px solid var(--edge);box-shadow:0 10px 40px var(--shadow),inset 0 1px 0 var(--edge);border-radius:24px}
+.pick select,.vw,.prog button,.bar select,.tg{border-radius:999px;box-shadow:0 4px 16px var(--shadow),inset 0 1px 0 var(--edge)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
-html{scroll-padding-top:16px}
-.band{padding:clamp(28px,4vw,64px) max(5vw,16px);max-width:1240px;margin:0 auto}
+html{scroll-padding-top:72px}
+.band{padding:clamp(20px,3vw,48px) max(2vw,12px)}
+.bar{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px max(2vw,12px);border-radius:0!important;border-width:0 0 1px}
+.bar b{flex:1;font-stretch:112%}
+.bar select,.tg{font:inherit;font-size:14px;font-weight:600;color:var(--ink);min-height:36px;padding:0 14px}
+.tg{display:inline-flex;align-items:center;gap:8px;cursor:pointer}.tg input{width:16px;height:16px;accent-color:var(--grn);margin:0}
+.nowrap .diff td{white-space:pre;overflow-wrap:normal}.nowrap table.diff{width:max-content;min-width:100%}
 h1{font-size:clamp(32px,5vw,52px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0 0 12px;text-wrap:balance}
 .lede{margin:0;color:var(--mute);max-width:70ch}
 .lede a{color:var(--ink)}
@@ -31,14 +36,13 @@ h1{font-size:clamp(32px,5vw,52px);line-height:1.05;font-weight:800;font-stretch:
 h2{font-size:20px;font-weight:800;margin:0 0 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;overflow-wrap:anywhere}
 section{margin-top:28px;padding:16px 20px}section.done h2{margin:0}
 .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--pane)}
-table.diff{border-collapse:collapse;width:100%;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none}
+table.diff{border-collapse:collapse;width:100%;font:var(--fs,13px)/1.5 "JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none}
 .diff td{padding:0 10px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}
 .diff td:nth-child(-n+2){width:1%;text-align:right;color:var(--mute);white-space:nowrap;user-select:none;padding:0 6px}
 .diff tr.a td:last-child{background-color:var(--addbg)}.diff tr.d td:last-child{background-color:var(--delbg)}
 .diff tr.a td:nth-child(2){color:var(--grn)}.diff tr.d td:first-child{color:var(--red)}
-.diff tr.h td{background:var(--hbg);color:var(--mute);padding:4px 10px}
+.diff tr.h td{background:var(--hbg);color:var(--mute);padding:4px 10px;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
 .top{display:inline-block;margin-top:4px;color:var(--mute);font-size:14px;padding:12px 0 0}
-@media(max-width:600px){.diff td{padding:0 6px}}
 .hr{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .vw{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer;min-height:44px;padding:0 16px}
 .vw input{width:18px;height:18px;accent-color:var(--grn);margin:0}
@@ -60,7 +64,9 @@ li.done::before{content:"✓";color:var(--grn);font-weight:800;margin-right:8px}
 .pick select{font:inherit;font-weight:600;color:var(--ink);padding:0 16px;min-height:44px;max-width:100%}
 .diff tr.hl td:last-child{box-shadow:inset 4px 0 var(--selbar);background-image:linear-gradient(var(--selbg),var(--selbg))}
 .prog button{font:inherit;color:var(--ink);padding:4px 14px;margin-left:12px;cursor:pointer;min-height:32px}
+@media(max-width:600px){main.band{padding-inline:0}#files ol,main section,.scroll{border-radius:0;border-inline:0}.diff td{padding:0 6px}main section{padding:12px 0}main section h2,.top{padding-inline:12px}.diff td:first-child{padding-left:2px}}
 </style></head><body>
+<div class="bar" role="toolbar" aria-label="Display"><b>V-model diff · PR $pr</b><select id="fs" aria-label="Text size"><option value="11">Text 11 px</option><option value="12">Text 12 px</option><option value="13" selected>Text 13 px</option><option value="14">Text 14 px</option><option value="16">Text 16 px</option><option value="18">Text 18 px</option></select><label class="tg"><input type="checkbox" id="wrap" checked> Wrap lines</label></div>
 <header class="band"><h1>V-model diff of PR $pr</h1>
 <p class="lede">Docs and tests of <a href="$pr_url">$pr_title</a>, against $base. Doc folders first (requirements, user guide, architecture, designs), then the rest.</p>
 <p class="pick"><select id="view" aria-label="View"><option value="md">MD diff: every Markdown file</option><option value="req">Req diff: files that name a requirement</option><option value="non">Non-req diff: docs and tests that name none</option></select>
@@ -87,6 +93,12 @@ for(const b of boxes)b.addEventListener('change',()=>{
   if(b.checked){let next=document.getElementById(b.dataset.f).nextElementSibling;while(next&&next.hidden)next=next.nextElementSibling;if(next&&next.tagName==='SECTION')next.scrollIntoView({block:'start'})}
 });
 paint();
+// Display settings: one key for every PR's page.
+const fs=document.getElementById('fs'),wrap=document.getElementById('wrap'),DK='vmodel-diff:display';
+try{const d=JSON.parse(localStorage.getItem(DK)||'{}');if(d.fs)fs.value=d.fs;if(!fs.value)fs.value='13';if(d.wrap===false)wrap.checked=false}catch(e){}
+function disp(){document.body.style.setProperty('--fs',fs.value+'px');document.body.classList.toggle('nowrap',!wrap.checked);
+  try{localStorage.setItem(DK,JSON.stringify({fs:fs.value,wrap:wrap.checked}))}catch(e){}}
+fs.onchange=wrap.onchange=disp;disp();
 // The view filters whole files; a requirement only adds the highlight and narrows Req diff to the files naming it.
 const view=document.getElementById('view'),req=document.getElementById('req');
 function show(){const v=view.value,r=v==='req'?req.value:'';req.hidden=v!=='req';let n=0,a=0,d=0;
@@ -108,6 +120,8 @@ if(window.claude)claude.use('comments').then(async c=>{if(!c)return;document.bod
   try{ca=await c.customAnchors({mode(){},threads(l){list=l;place()},composing(o){if(!o)pick(null)},
     reveal(id){find(list.find(t=>t.id===id)?.anchor)?.scrollIntoView({block:'center'})}})}catch{}
   new ResizeObserver(place).observe(document.body);
+  // a diff scrolled sideways moves its line numbers, and the pins with them
+  addEventListener('scroll',e=>{if(e.target!==document)place()},true);
   const label=r=>r.closest('section').querySelector('h2 span').textContent+', '+r.querySelector('.cm').ariaLabel.replace('Comment on ','');
   const open=async r=>{if(!ca)return c.openComposer({element:r});const [a]=ca.domAnchor(r),o={label:label(r)};
     // compose over an open composer closes it first: call again to place
