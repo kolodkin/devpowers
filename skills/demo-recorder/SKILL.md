@@ -5,71 +5,59 @@ description: Record short demo videos (MP4, optional GIF) of anything that runs 
 
 # Demo recorder
 
-This skill is about *how* to record, not *what* to show. You bring a running target
-(a web app, a page, a CLI) and a story; the skill turns a YAML scenario into a
-finished MP4 in one pass:
+Turns a YAML scenario into a finished MP4 in one pass. You bring a running target
+(a web app, a page, a CLI) and a story.
 
-- Playwright drives a headless Chromium and records the tab as video.
-- Terminal scenes play in a mock terminal (xterm.js) inside the same tab, so browser
-  and terminal footage land in one continuous recording with no other tools.
-- ffmpeg converts to MP4 and lays background music under it with fade in/out.
+- Playwright drives a headless Chromium and records the tab.
+- Terminal scenes play in a mock terminal (xterm.js) in the same tab, so browser and
+  terminal footage land in one recording.
+- ffmpeg converts to MP4 and adds background music with fade in/out.
 
 Files:
 - `scripts/record_demo.py` — the recorder (needs `playwright`, `pyyaml`, `ffmpeg`).
-- `scripts/make_music.py` — generates a soft royalty-free pad (`numpy`); used by `--music auto`.
+- `scripts/make_music.py` — the generated pad behind `--music auto` (needs `numpy`).
 - `assets/xterm.js`, `assets/xterm.css` — xterm.js 5.5, inlined so no network is needed.
 
 ## Workflow
 
-0. **Use the project's Playwright first.** Assume the project already uses Playwright
-   until it proves otherwise: look for `playwright.config.*`, an `e2e/` or `tests/`
-   folder, and `@playwright/test` / `playwright` in its dependencies. If they're there,
-   reuse them:
-   - start the app the way the config's `webServer` (or the e2e run script) does, with
-     the same port, env and seeded test data;
-   - read the existing e2e specs, page objects and helpers for selectors and the
-     click-paths through each screen, rather than discovering them from scratch;
-   - use the project's installed Playwright browsers when the recorder's own can't launch:
-     install the Python `playwright` at the same version as the project's Node one, so both
-     look for the same browser build.
-   The recorder script itself stays the same; only setup and selectors come from the
-   project. Fall back to the steps below when the project has no Playwright.
-1. **Get the target running where the browser can reach it.** Headless Chromium only
-   sees what this machine sees: start the app locally (`127.0.0.1`) — using the repo's
-   own run script or skill if it has one — or use a reachable URL. Put made-up sample
-   data on screen, never real customer or tenant data.
+0. **Use the project's Playwright first.** If it has `playwright.config.*`, an `e2e/` or
+   `tests/` folder, or `playwright` in its dependencies:
+   - start the app as the config's `webServer` (or the e2e run script) does: same port,
+     env and seeded test data;
+   - take selectors and click-paths from the e2e specs, page objects and helpers;
+   - when the recorder's own browser can't launch, install the Python `playwright` at the
+     project's Node version, so both look for the same browser build.
+   Without one, start at step 1.
+1. **Get the target running where the browser can reach it:** locally (`127.0.0.1`), with
+   the repo's own run script or skill, or at a reachable URL. Put made-up sample data on
+   screen, never real customer or tenant data.
 2. **Map the screens before writing the scenario.** With a throwaway Playwright script,
    open each screen, screenshot it, and dump `button, a, input, textarea, select,
    [aria-label]` with their text and labels. Prefer stable selectors:
-   `[aria-label="..."]`, `text="Exact text"`, `button:has-text("Run")`,
-   `button:text-is("Connect")`; add `>> nth=0` when text repeats. Navigation items
-   are often links rather than buttons. App state persists between runs (saved
-   items, sessions), so reset it or use a fresh data directory/instance if the
-   story needs a clean start.
+   `[aria-label="..."]`, `text="Exact text"`, `button:has-text("Run")`; add `>> nth=0`
+   when text repeats. App state persists between runs, so use a fresh data directory or
+   instance when the story needs a clean start.
 3. **Write the scenario** (format below) from the story: one caption per idea,
    1–2 s of `wait` after anything the viewer must read, 20–60 s total.
 4. **Record** (see Commands).
 5. **Check before delivering.** Build a contact sheet and look at it:
    `ffmpeg -i out.mp4 -vf "fps=1/4,scale=640:-1,tile=4x4" -frames:v 1 sheet.png`.
-   Look for wrong clicks, missing captions, stray warnings in terminal output, and
-   blank or loading frames; fix the scenario and re-record.
+   Fix wrong clicks, missing captions, stray terminal warnings and blank or loading
+   frames, then re-record.
 6. **Deliver** the MP4 (and GIF if asked), and say which terminal scenes used
    scripted output.
 
 ## Shaping common kinds of demo
-
-The recorder is the same for all of these; only the scenario changes.
 
 - **Tool tour** — open on the landing screen, one scene per main feature, captions
   saying what each does, an outro naming the tool.
 - **Startup guide** — number the captions as steps ("1 · Install", "2 · Connect", …).
   Start with the terminal scene of setup commands, then the first-run flow in the
   browser on a fresh instance, ending on the first useful result.
-- **PR / feature demo** — check out the PR branch and run it locally. Open with a title
-  card naming the change (PR number and title), show the before state if it helps
-  (record the base branch as its own scene or a second video), then the new behaviour,
-  captions pointing at what changed (`highlight:` the new element). Keep it under
-  30–45 s so it can be attached to the PR.
+- **PR / feature demo** — run the PR branch locally. Open with a title card naming the
+  change, show the before state if it helps (the base branch as its own scene), then the
+  new behaviour, with `highlight:` on what changed. Keep it under 30–45 s so it can be
+  attached to the PR.
 - **CLI walkthrough** — terminal scenes only; use `comment:` lines as narration and
   `clear` between topics.
 
@@ -143,21 +131,17 @@ expanded, so a secret in the environment never ends up typed on screen.
 
 ## Terminal mock
 
-Terminal scenes are not a screen capture of a real terminal. The recorder loads an
-xterm.js window (title bar, traffic-light dots, dark theme) into the Playwright page,
-types each command character by character, then writes the output line by line.
+Terminal scenes are not a capture of a real terminal: the recorder types each command into
+an xterm.js window, then writes the output line by line.
 
 Output comes from one of two places:
-- **Real** — `run: cmd` executes the command in `cwd` and shows what it printed
-  (ANSI colors kept). Use for quick, read-only commands: `--help`, `ls`, a short query,
-  `git log --oneline -5`, a test run that finishes fast.
+- **Real** — `run: cmd` executes the command in `cwd` and shows what it printed (ANSI
+  colors kept). Keep these quick and read-only: `--help`, `ls`, `git log --oneline -5`.
 - **Scripted** — add `output: |` with the lines to show; nothing is executed. Use it for
-  commands that never exit (servers, watchers), take long, change state (installs,
-  config changes, deploys, pushes), or can't run in this environment. Copy the lines
-  from a real run so the demo stays truthful, and tell the user which scenes used it.
+  commands that never exit, take long, change state or can't run here. Copy the lines
+  from a real run, and tell the user which scenes used it.
 
 ## Notes
 
-- Clicks move a visible red cursor dot smoothly to the target; captions sit bottom-centre.
-- Commands in `run:` really execute, so keep them read-only or script their output.
+- Clicks move a visible red cursor dot to the target; captions sit bottom-centre.
 - 1280×720 is a good default; use `[1920, 1080]` for crisper full-screen playback.
