@@ -67,8 +67,8 @@ li.done::before{content:"✓";color:var(--grn);font-weight:800;margin-right:8px}
 .pick select{font:inherit;font-weight:600;color:var(--ink);padding:0 16px;min-height:44px;max-width:100%}
 .diff tr.hl td:last-child{box-shadow:inset 4px 0 var(--selbar);background-image:linear-gradient(var(--selbg),var(--selbg))}
 .prog button{font:inherit;color:var(--ink);padding:4px 14px;margin-left:12px;cursor:pointer;min-height:32px}
-/* phone: diffs run edge to edge, nothing before the line numbers */
-@media(max-width:600px){main.band{padding-inline:0}#files ol,main section,.scroll{border-radius:0;border-inline:0}main section{padding-inline:0}main section h2,.top{padding-inline:12px}.diff td:first-child{padding-left:0}}
+/* phone: diffs run edge to edge, 2px before the line numbers */
+@media(max-width:600px){main.band{padding-inline:0}#files ol,main section,.scroll{border-radius:0;border-inline:0}main section{padding-inline:0}main section h2,.top{padding-inline:12px}.diff td:first-child{padding-left:2px}}
 </style></head><body>
 <div class="bar" role="toolbar" aria-label="Display"><b>V-model diff · PR $pr</b><select id="fs" aria-label="Text size"><option value="11">Text 11 px</option><option value="12">Text 12 px</option><option value="13" selected>Text 13 px</option><option value="14">Text 14 px</option><option value="16">Text 16 px</option><option value="18">Text 18 px</option></select><label class="tg"><input type="checkbox" id="wrap" checked> Wrap lines</label></div>
 <header class="band"><h1>V-model diff of PR $pr</h1>
