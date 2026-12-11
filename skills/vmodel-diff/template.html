@@ -19,7 +19,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-grad
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
 html{scroll-padding-top:72px}
 .band{padding:clamp(20px,3vw,48px) max(2vw,12px)}
-/* sticky display bar: text size and wrap for every diff */
 .bar{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px max(2vw,12px);border-radius:0!important;border-width:0 0 1px}
 .bar b{flex:1;font-stretch:112%}
 .bar select,.tg{font:inherit;font-size:14px;font-weight:600;color:var(--ink);min-height:36px;padding:0 14px}
@@ -65,7 +64,6 @@ li.done::before{content:"✓";color:var(--grn);font-weight:800;margin-right:8px}
 .pick select{font:inherit;font-weight:600;color:var(--ink);padding:0 16px;min-height:44px;max-width:100%}
 .diff tr.hl td:last-child{box-shadow:inset 4px 0 var(--selbar);background-image:linear-gradient(var(--selbg),var(--selbg))}
 .prog button{font:inherit;color:var(--ink);padding:4px 14px;margin-left:12px;cursor:pointer;min-height:32px}
-/* phone: diffs run edge to edge, 2px before the line numbers */
 @media(max-width:600px){main.band{padding-inline:0}#files ol,main section,.scroll{border-radius:0;border-inline:0}.diff td{padding:0 6px}main section{padding:12px 0}main section h2,.top{padding-inline:12px}.diff td:first-child{padding-left:2px}}
 </style></head><body>
 <div class="bar" role="toolbar" aria-label="Display"><b>V-model diff · PR $pr</b><select id="fs" aria-label="Text size"><option value="11">Text 11 px</option><option value="12">Text 12 px</option><option value="13" selected>Text 13 px</option><option value="14">Text 14 px</option><option value="16">Text 16 px</option><option value="18">Text 18 px</option></select><label class="tg"><input type="checkbox" id="wrap" checked> Wrap lines</label></div>
@@ -95,7 +93,7 @@ for(const b of boxes)b.addEventListener('change',()=>{
   if(b.checked){let next=document.getElementById(b.dataset.f).nextElementSibling;while(next&&next.hidden)next=next.nextElementSibling;if(next&&next.tagName==='SECTION')next.scrollIntoView({block:'start'})}
 });
 paint();
-// Display settings, shared by every PR's page. No wrap scrolls each diff sideways.
+// Display settings: one key for every PR's page.
 const fs=document.getElementById('fs'),wrap=document.getElementById('wrap'),DK='vmodel-diff:display';
 try{const d=JSON.parse(localStorage.getItem(DK)||'{}');if(d.fs)fs.value=d.fs;if(!fs.value)fs.value='13';if(d.wrap===false)wrap.checked=false}catch(e){}
 function disp(){document.body.style.setProperty('--fs',fs.value+'px');document.body.classList.toggle('nowrap',!wrap.checked);
