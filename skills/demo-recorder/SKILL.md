@@ -1,0 +1,149 @@
+---
+name: demo-recorder
+description: Record short demo videos (MP4, optional GIF) of anything that runs in a browser or a terminal — tool tours, startup guides, PR/feature demos, CLI walkthroughs — using Playwright, with captions, a visible cursor, title cards, a mock terminal and background music. No voiceover.
+---
+
+# Demo recorder
+
+Turns a YAML scenario into a finished MP4 in one pass. You bring a running target
+(a web app, a page, a CLI) and a story.
+
+- Playwright drives a headless Chromium and records the tab.
+- Terminal scenes play in a mock terminal (xterm.js) in the same tab, so browser and
+  terminal footage land in one recording.
+- ffmpeg converts to MP4 and adds background music with fade in/out.
+
+Files:
+- `scripts/record_demo.js` — the recorder. Needs `node`, `playwright`, `ffmpeg`, and for a
+  YAML scenario `yaml` or `js-yaml` (a `.json` scenario needs neither). Run it from the
+  project root: it takes the modules the project has installed.
+- `scripts/make_music.js` — the generated pad behind `--music auto`.
+- `assets/xterm.js`, `assets/xterm.css` — xterm.js 5.5, inlined so no network is needed.
+
+## Workflow
+
+0. **Use the project's Playwright first.** If it has `playwright.config.*`, an `e2e/` or
+   `tests/` folder, or `playwright` in its dependencies:
+   - start the app as the config's `webServer` (or the e2e run script) does: same port,
+     env and seeded test data;
+   - take selectors and click-paths from the e2e specs, page objects and helpers;
+   - nothing to install: the recorder uses the project's Playwright, and falls back to
+     another installed copy when that one lacks its browser or video encoder.
+   Without one, start at step 1.
+1. **Get the target running where the browser can reach it:** locally (`127.0.0.1`), with
+   the repo's own run script or skill, or at a reachable URL. Put made-up sample data on
+   screen, never real customer or tenant data.
+2. **Map the screens before writing the scenario.** With a throwaway Playwright script,
+   open each screen, screenshot it, and dump `button, a, input, textarea, select,
+   [aria-label]` with their text and labels. Prefer stable selectors:
+   `[aria-label="..."]`, `text="Exact text"`, `button:has-text("Run")`; add `>> nth=0`
+   when text repeats. App state persists between runs, so use a fresh data directory or
+   instance when the story needs a clean start.
+3. **Write the scenario** (format below) from the story: one caption per idea,
+   1–2 s of `wait` after anything the viewer must read, 20–60 s total.
+4. **Record** (see Commands).
+5. **Check before delivering.** Build a contact sheet and look at it:
+   `ffmpeg -i out.mp4 -vf "fps=1/4,scale=640:-1,tile=4x4" -frames:v 1 sheet.png`.
+   Fix wrong clicks, missing captions, stray terminal warnings and blank or loading
+   frames, then re-record.
+6. **Deliver** the MP4 (and GIF if asked), and say which terminal scenes used
+   scripted output.
+
+## Shaping common kinds of demo
+
+- **Tool tour** — open on the landing screen, one scene per main feature, captions
+  saying what each does, an outro naming the tool.
+- **Startup guide** — number the captions as steps ("1 · Install", "2 · Connect", …).
+  Start with the terminal scene of setup commands, then the first-run flow in the
+  browser on a fresh instance, ending on the first useful result.
+- **PR / feature demo** — run the PR branch locally. Open with a title card naming the
+  change, show the before state if it helps (the base branch as its own scene), then the
+  new behaviour, with `highlight:` on what changed. Keep it under 30–45 s so it can be
+  attached to the PR.
+- **CLI walkthrough** — terminal scenes only; use `comment:` lines as narration and
+  `clear` between topics.
+
+## Commands
+
+```bash
+node scripts/record_demo.js scenario.yaml -o out/demo.mp4                 # generated music
+node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --music track.mp3 --volume 0.3
+node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --no-music --gif --speed 1.3
+```
+
+`--speed` > 1 shortens waits and typing; `--gif` also writes a 960-px GIF.
+A supplied music track is looped and trimmed to the video length.
+Generated music: `node scripts/make_music.js -d 45 --mood calm|bright --bpm 92 -o m.wav`.
+
+## Scenario format
+
+```yaml
+title: Feature name in 30 seconds   # optional opening title card
+subtitle: One-line context
+title_duration: 2.5
+viewport: [1280, 720]
+scenes:
+  - type: terminal
+    window_title: terminal
+    cwd: /path/to/project
+    steps:
+      - caption: "1 · Start the app"
+      - comment: "serves on http://localhost:3000"
+      - run: "npm start"
+        output: |                    # scripted: the command is not executed
+          > app@1.0.0 start
+          Listening on http://localhost:3000
+      - run: "mytool --help"         # real: executed, actual output shown
+        max_lines: 14
+        stderr: false
+  - type: browser
+    url: http://127.0.0.1:3000/
+    steps:
+      - caption: "2 · Sign in with the demo account"
+      - type: {selector: '[aria-label="Email"]', text: "demo@example.com", delay: 40}
+      - click: 'button:has-text("Continue")'
+      - wait_for: 'text="Welcome"'
+      - highlight: '[data-testid="new-widget"]'
+      - wait: 2
+  - type: title
+    title: Section break
+    duration: 2
+outro: Thanks for watching
+outro_subtitle: repo or command to remember
+```
+
+Browser steps (each may add `pause: <seconds>`, default 0.6):
+`goto: url` · `caption: text` · `hide_caption` · `click: selector` · `hover: selector` ·
+`type: {selector, text, delay?, clear?}` · `press: Enter` · `select: {selector, value}` ·
+`scroll: pixels` · `wait: seconds` · `wait_for: selector` · `highlight: selector` · `eval: js` ·
+`run: cmd` (a real shell command while the page is on screen, e.g. an API call the page reacts
+to; fails the recording on a non-zero exit) · `dialog: text` (answers the next native
+alert/confirm/prompt, which the video cannot show — caption it).
+Reach into an iframe with `iframe.sel >> internal:control=enter-frame >> inner.sel`.
+Scene options: `url`, `wait_until` (also used by `goto:` steps), `hold` (seconds to linger at the end, default 1).
+
+Terminal steps: `run: cmd` (options: `output`, `max_lines`, `line_delay`, `stderr`,
+`timeout`, `delay` per typed char) · `type_only: cmd` · `comment: text` · `clear` ·
+`caption` · `hide_caption` · `wait`.
+Scene options: `window_title`, `cwd`, `env`, `prompt`, `font_size`, `theme`, `cols`.
+
+`$VAR` / `${VAR}` in a browser scene's `url` and in browser `run:` commands is expanded from the
+environment, for values only known at record time such as a session URL. Nothing else is
+expanded, so a secret in the environment never ends up typed on screen.
+
+## Terminal mock
+
+Terminal scenes are not a capture of a real terminal: the recorder types each command into
+an xterm.js window, then writes the output line by line.
+
+Output comes from one of two places:
+- **Real** — `run: cmd` executes the command in `cwd` and shows what it printed (ANSI
+  colors kept). Keep these quick and read-only: `--help`, `ls`, `git log --oneline -5`.
+- **Scripted** — add `output: |` with the lines to show; nothing is executed. Use it for
+  commands that never exit, take long, change state or can't run here. Copy the lines
+  from a real run, and tell the user which scenes used it.
+
+## Notes
+
+- Clicks move a visible red cursor dot to the target; captions sit bottom-centre.
+- 1280×720 is a good default; use `[1920, 1080]` for crisper full-screen playback.

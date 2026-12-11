@@ -1,0 +1,349 @@
+#!/usr/bin/env node
+// Record a short demo video from a scenario (YAML or JSON) using Playwright.
+//
+//   node record_demo.js scenario.yaml -o demo.mp4 [--music track.mp3 | --no-music]
+//                       [--volume 0.35] [--speed 1.3] [--gif]
+//
+// SKILL.md lists every scene and step type.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync, spawnSync } = require('child_process');
+const { makeMusic } = require('./make_music.js');
+
+const ASSETS = path.join(__dirname, '..', 'assets');
+
+// Every installed copy of a module: the project's own first (run from its root), then
+// whatever Node finds for this script.
+function copies(...names) {
+  const found = new Set();
+  for (const name of names) {
+    for (const paths of [[process.cwd()], undefined]) {
+      try {
+        found.add(require.resolve(name, paths && { paths }));
+      } catch {}
+    }
+  }
+  if (!found.size) throw new Error(`cannot find ${names.join(' or ')}: npm install ${names[0]}`);
+  return [...found];
+}
+
+function loadScenario(file) {
+  const text = fs.readFileSync(file, 'utf8');
+  if (file.endsWith('.json')) return JSON.parse(text);
+  const yaml = require(copies('yaml', 'js-yaml')[0]);
+  return (yaml.parse || yaml.load)(text);
+}
+
+const expandEnv = (s) => s.replace(/\$(\w+)|\$\{(\w+)\}/g, (m, a, b) => process.env[a || b] ?? m);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// Runs in the page: the cursor dot and the caption bar.
+function overlay() {
+  if (window.top !== window || document.getElementById('__demo_cursor')) return; // not once per iframe
+  const c = document.createElement('div');
+  c.id = '__demo_cursor';
+  Object.assign(c.style, { position: 'fixed', left: '-40px', top: '-40px', width: '22px', height: '22px',
+    borderRadius: '50%', background: 'rgba(255,80,80,.35)', border: '2px solid rgba(255,80,80,.9)',
+    zIndex: 2147483647, pointerEvents: 'none', transform: 'translate(-50%,-50%)',
+    transition: 'width .12s, height .12s' });
+  const cap = document.createElement('div');
+  cap.id = '__demo_caption';
+  Object.assign(cap.style, { position: 'fixed', left: '50%', bottom: '36px', transform: 'translateX(-50%)',
+    maxWidth: '80%', padding: '12px 22px', borderRadius: '12px', background: 'rgba(15,17,22,.86)',
+    color: '#fff', font: '600 22px/1.3 system-ui, -apple-system, Segoe UI, sans-serif',
+    zIndex: 2147483646, pointerEvents: 'none', opacity: '0', transition: 'opacity .3s',
+    boxShadow: '0 6px 24px rgba(0,0,0,.35)', textAlign: 'center' });
+  const add = () => { document.body.appendChild(c); document.body.appendChild(cap); };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+  document.addEventListener('mousemove', (e) => { c.style.left = e.clientX + 'px'; c.style.top = e.clientY + 'px'; }, true);
+  document.addEventListener('mousedown', () => { c.style.width = '14px'; c.style.height = '14px'; }, true);
+  document.addEventListener('mouseup', () => { c.style.width = '22px'; c.style.height = '22px'; }, true);
+  window.__demoCaption = (t) => { cap.textContent = t || ''; cap.style.opacity = t ? '1' : '0'; };
+}
+
+const titleHtml = (s) => `<!doctype html><html><body style="margin:0;height:100vh;display:flex;flex-direction:column;
+align-items:center;justify-content:center;background:${s.background || 'linear-gradient(135deg,#141824,#26324a)'};color:#fff;
+font-family:system-ui,-apple-system,Segoe UI,sans-serif">
+<div style="font-size:56px;font-weight:700;letter-spacing:-.02em">${esc(s.title)}</div>
+<div style="font-size:26px;opacity:.7;margin-top:14px">${esc(s.subtitle)}</div></body></html>`;
+
+// A step is a bare name or a one-key map, plus an optional `pause`.
+function parseStep(step, bare) {
+  if (typeof step === 'string') step = bare(step);
+  const kind = Object.keys(step).find((k) => k !== 'pause');
+  return { kind, arg: step[kind], step };
+}
+
+class Recorder {
+  constructor(page, speed) {
+    Object.assign(this, { page, speed, waitUntil: 'networkidle' });
+  }
+
+  sleep(s) {
+    return this.page.waitForTimeout((s * 1000) / this.speed);
+  }
+
+  caption(text) {
+    return this.page.evaluate((t) => window.__demoCaption && window.__demoCaption(t), text);
+  }
+
+  async moveTo(selector) {
+    const loc = this.page.locator(selector).first();
+    await loc.scrollIntoViewIfNeeded();
+    const box = await loc.boundingBox();
+    if (!box) return loc;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await this.page.mouse.move(x, y, { steps: 25 });
+    // over an iframe the page gets no mousemove, so place the dot directly
+    await this.page.evaluate(([x, y]) => {
+      const c = document.getElementById('__demo_cursor');
+      if (c) { c.style.left = x + 'px'; c.style.top = y + 'px'; }
+    }, [x, y]);
+    await this.sleep(0.25);
+    return loc;
+  }
+
+  // caption / hide_caption / wait, the same in every scene; false for any other kind
+  async commonStep(kind, arg) {
+    if (kind === 'caption') await this.caption(arg);
+    else if (kind === 'hide_caption') await this.caption('');
+    else if (kind === 'wait') await this.sleep(Number(arg));
+    else return false;
+    return true;
+  }
+
+  async browserStep(raw) {
+    const p = this.page;
+    const { kind, arg, step } = parseStep(raw, (s) => ({ [s]: null }));
+    if (await this.commonStep(kind, arg)) {
+    } else if (kind === 'goto') {
+      await p.goto(arg, { waitUntil: this.waitUntil });
+    } else if (kind === 'click') {
+      await (await this.moveTo(arg)).click();
+    } else if (kind === 'hover') {
+      await this.moveTo(arg);
+    } else if (kind === 'type') {
+      const loc = await this.moveTo(arg.selector);
+      await loc.click();
+      if (arg.clear ?? true) await loc.fill('');
+      await loc.pressSequentially(arg.text, { delay: (arg.delay ?? 55) / this.speed });
+    } else if (kind === 'press') {
+      await p.keyboard.press(arg);
+    } else if (kind === 'select') {
+      await (await this.moveTo(arg.selector)).selectOption(arg.value);
+    } else if (kind === 'scroll') {
+      for (let i = 0; i < 10; i++) {
+        await p.mouse.wheel(0, arg / 10);
+        await p.waitForTimeout(35);
+      }
+    } else if (kind === 'wait_for') {
+      await p.locator(arg).first().waitFor({ timeout: 30000 });
+    } else if (kind === 'highlight') {
+      await p.locator(arg).first().evaluate((e) => {
+        e.style.outline = '3px solid #ff5050';
+        e.style.outlineOffset = '3px';
+        setTimeout(() => { e.style.outline = ''; }, 1800);
+      });
+      await this.moveTo(arg);
+    } else if (kind === 'eval') {
+      await p.evaluate(arg);
+    } else if (kind === 'run') {
+      // a real command while the page is on screen, e.g. an API call the page reacts to
+      const r = spawnSync(expandEnv(arg), { shell: true, encoding: 'utf8', timeout: 120000 });
+      if (r.status !== 0) throw new Error(`run step failed (${r.status}): ${arg}\n${r.stdout}${r.stderr}`);
+    } else if (kind === 'dialog') {
+      // answers the next alert/confirm/prompt (native dialogs are not in the video)
+      p.once('dialog', (d) => d.accept(String(arg)));
+    } else {
+      throw new Error(`unknown browser step: ${kind}`);
+    }
+    await this.sleep(step.pause ?? 0.6);
+  }
+
+  async openTerminal(scene) {
+    const theme = scene.theme || { background: '#0f1116', foreground: '#e6e6e6' };
+    const cols = scene.cols ?? 100;
+    const read = (f) => fs.readFileSync(path.join(ASSETS, f), 'utf8');
+    // var, not const: setContent keeps the window, so a second terminal scene would redeclare it and throw
+    await this.page.setContent(`<!doctype html><html><head><style>${read('xterm.css')}
+      body{margin:0;height:100vh;background:#1c1f26;display:flex;align-items:center;justify-content:center}
+      .win{width:92%;height:86%;border-radius:12px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);
+           background:${theme.background};display:flex;flex-direction:column}
+      .bar{height:34px;display:flex;align-items:center;gap:8px;padding:0 14px;background:#2a2e37;
+           color:#aaa;font:13px system-ui} .d{width:12px;height:12px;border-radius:50%}
+      #t{flex:1;padding:14px}</style></head><body>
+      <div class="win"><div class="bar"><span class="d" style="background:#ff5f57"></span>
+      <span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span>
+      <span style="margin-left:10px">${esc(scene.window_title ?? 'terminal')}</span></div><div id="t"></div></div>
+      <script>${read('xterm.js')}</script><script>
+      var term = new Terminal({fontSize:${scene.font_size ?? 18}, cols:${cols}, cursorBlink:true, convertEol:true,
+        fontFamily:'DejaVu Sans Mono, Menlo, monospace', theme:${JSON.stringify(theme)}});
+      term.open(document.getElementById('t'));
+      window.w = s => new Promise(r => term.write(s, r));
+      </script></body></html>`);
+    await this.page.evaluate(overlay);
+    this.prompt = scene.prompt ?? '\x1b[1;32m$\x1b[0m ';
+    this.cwd = (scene.cwd ?? process.cwd()).replace(/^~/, os.homedir());
+    this.env = { ...process.env, TERM: 'xterm-256color', COLUMNS: String(cols), FORCE_COLOR: '1',
+      CLICOLOR_FORCE: '1', ...scene.env };
+    await this.tw(this.prompt);
+  }
+
+  tw(s) {
+    return this.page.evaluate((s) => window.w(s), s);
+  }
+
+  async terminalStep(raw) {
+    const bare = (s) => (['clear', 'hide_caption'].includes(s) ? { [s]: null } : { run: s });
+    const { kind, arg, step } = parseStep(raw, bare);
+    if (kind === 'run' || kind === 'type_only') {
+      for (const ch of arg) {
+        await this.tw(ch);
+        await this.page.waitForTimeout((step.delay ?? 45) / this.speed);
+      }
+      await this.sleep(0.35);
+      await this.tw('\r\n');
+      if (kind === 'run') {
+        let out = step.output;
+        if (out == null) {
+          const r = spawnSync(arg, { shell: true, cwd: this.cwd, env: this.env, encoding: 'utf8',
+            timeout: (step.timeout ?? 120) * 1000 });
+          out = (r.stdout || '') + ((step.stderr ?? true) ? r.stderr || '' : '');
+        }
+        let lines = out.replace(/\r\n/g, '\n').split('\n');
+        if (lines.at(-1) === '') lines.pop();
+        const limit = step.max_lines ?? 40;
+        if (lines.length > limit) {
+          lines = [...lines.slice(0, limit), `\x1b[2m… (${lines.length - limit} more lines)\x1b[0m`];
+        }
+        for (const ln of lines) {
+          await this.tw(ln + '\r\n');
+          await this.sleep(step.line_delay ?? 0.03);
+        }
+      }
+      await this.tw(this.prompt);
+    } else if (await this.commonStep(kind, arg)) {
+    } else if (kind === 'clear') {
+      await this.tw('\x1b[2J\x1b[H' + this.prompt);
+    } else if (kind === 'comment') {
+      await this.tw(`\x1b[2;3m# ${arg}\x1b[0m\r\n` + this.prompt);
+    } else {
+      throw new Error(`unknown terminal step: ${kind}`);
+    }
+    await this.sleep(step.pause ?? 0.8);
+  }
+
+  async titleCard(scene) {
+    await this.page.setContent(titleHtml(scene));
+    await this.page.evaluate(overlay);
+    await this.sleep(scene.duration ?? 2.5);
+  }
+}
+
+function parseArgs(argv) {
+  const a = { output: 'demo.mp4', music: 'auto', volume: 0.35, speed: 1, gif: false, noMusic: false };
+  for (let i = 0; i < argv.length; i++) {
+    const v = argv[i];
+    if (v === '-o' || v === '--output') a.output = argv[++i];
+    else if (v === '--music') a.music = argv[++i];
+    else if (v === '--volume') a.volume = Number(argv[++i]);
+    else if (v === '--speed') a.speed = Number(argv[++i]);
+    else if (v === '--gif') a.gif = true;
+    else if (v === '--no-music') a.noMusic = true;
+    else if (!v.startsWith('-') && !a.scenario) a.scenario = v;
+    else throw new Error(`unknown argument: ${v}`);
+  }
+  if (!a.scenario) throw new Error('usage: record_demo.js scenario.yaml [-o demo.mp4]');
+  return a;
+}
+
+const ffmpeg = (...args) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args], { stdio: 'inherit' });
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const sc = loadScenario(args.scenario);
+  const [width, height] = sc.viewport || [1280, 720];
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'demo_'));
+  // A Playwright copy can be installed without its browser or its video encoder: use the first that records.
+  let browser, ctx, page, failure;
+  for (const copy of copies('playwright')) {
+    try {
+      browser = await require(copy).chromium.launch();
+      ctx = await browser.newContext({ viewport: { width, height }, recordVideo: { dir: work, size: { width, height } },
+        ignoreHTTPSErrors: true, ...sc.context });
+      await ctx.addInitScript(overlay);
+      page = await ctx.newPage();
+      break;
+    } catch (e) {
+      failure = e;
+      await browser?.close();
+      page = null;
+    }
+  }
+  if (!page) throw failure;
+  const rec = new Recorder(page, args.speed);
+  await page.setContent("<body style='margin:0;background:#141824'></body>");
+  if (sc.title) await rec.titleCard({ title: sc.title, subtitle: sc.subtitle, duration: sc.title_duration });
+  for (const [i, scene] of (sc.scenes || []).entries()) {
+    const kind = scene.type || 'browser';
+    console.log(`scene ${i + 1}: ${kind} ${scene.url || scene.title || ''}`);
+    if (kind === 'title') {
+      await rec.titleCard(scene);
+      continue;
+    }
+    if (kind === 'terminal') {
+      await rec.openTerminal(scene);
+      await rec.sleep(0.6);
+      for (const st of scene.steps || []) await rec.terminalStep(st);
+    } else {
+      rec.waitUntil = scene.wait_until || 'networkidle';
+      if (scene.url) {
+        // env expansion only here and in `run:`, so a secret never lands in typed text
+        await page.goto(expandEnv(scene.url), { waitUntil: rec.waitUntil });
+        await page.mouse.move(width / 2, height / 2);
+        await rec.sleep(0.8);
+      }
+      for (const st of scene.steps || []) await rec.browserStep(st);
+    }
+    await rec.caption('');
+    await rec.sleep(scene.hold ?? 1);
+  }
+  if (sc.outro) await rec.titleCard({ title: sc.outro, subtitle: sc.outro_subtitle });
+  const video = page.video();
+  await ctx.close();
+  await browser.close();
+
+  const raw = path.join(work, 'raw.mp4');
+  ffmpeg('-i', await video.path(), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
+    '-r', '30', raw);
+  const dur = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', raw],
+    { encoding: 'utf8' }));
+  fs.mkdirSync(path.dirname(path.resolve(args.output)), { recursive: true });
+  if (args.noMusic) {
+    fs.copyFileSync(raw, args.output);
+  } else {
+    let music = args.music;
+    if (music === 'auto') {
+      music = path.join(work, 'music.wav');
+      makeMusic({ duration: dur + 1, output: music });
+    }
+    const fade = Math.min(2, dur / 4);
+    const af = `volume=${args.volume},afade=t=in:st=0:d=1,afade=t=out:st=${Math.max(dur - fade, 0).toFixed(2)}:d=${fade.toFixed(2)}`;
+    ffmpeg('-i', raw, '-stream_loop', '-1', '-i', music, '-filter:a', af, '-map', '0:v', '-map', '1:a', '-c:v', 'copy',
+      '-c:a', 'aac', '-b:a', '160k', '-t', dur.toFixed(2), '-movflags', '+faststart', args.output);
+  }
+  if (args.gif) {
+    const gif = args.output.replace(/\.[^.]+$/, '') + '.gif';
+    ffmpeg('-i', args.output, '-vf',
+      'fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse', gif);
+    console.log(`gif: ${gif}`);
+  }
+  fs.rmSync(work, { recursive: true, force: true });
+  console.log(`done: ${args.output} (${dur.toFixed(1)}s)`);
+}
+
+main().catch((e) => {
+  console.error(e.message || e);
+  process.exit(1);
+});
