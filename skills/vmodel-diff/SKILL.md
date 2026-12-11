@@ -75,6 +75,9 @@ the publishing session wakes with the artifact and the thread.
 - A marker outside the diff's context lines is not highlighted or listed in
   the dropdown (its file still shows under **All**), and a deleted
   file counts as naming no requirement.
+- The page fills the window. A sticky header sets the diff text size and
+  **Wrap lines** (off: long lines scroll sideways); both are kept in the
+  viewer's browser for every PR's page.
 - File list (`docs/requirements`, `user_guide`, `architecture`, `designs`,
   then the rest), then one section per file with old and new line numbers.
 - **Viewed** collapses a file, ticks it in the list and scrolls to the next.
