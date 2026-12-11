@@ -1,9 +1,9 @@
-"""Write one self-contained HTML page of a branch's Markdown changes.
+"""Write one self-contained HTML page of a branch's doc and test changes, in three views.
 
 See SKILL.md beside this file — "How the page behaves".
 
-    python3 md_diff.py --pr 177 --pr-title "..." \\
-        --pr-url https://github.com/OWNER/REPO/pull/177 --out .md-diff/index.html
+    python3 vmodel_diff.py --pr 177 --pr-title "..." \\
+        --pr-url https://github.com/OWNER/REPO/pull/177 --out .vmodel-diff/index.html
 
 Fills `template.html` (page shell, CSS, JS) via `string.Template`.
 """
@@ -25,6 +25,39 @@ TEMPLATE = Path(__file__).with_name("template.html")
 RANK = ("docs/requirements", "docs/user_guide", "docs/architecture", "docs/designs")
 
 
+DOC_MARK = re.compile(r"<!--\s*req:\s*([a-z0-9-]+)\s*-->")
+TEST_MARK = re.compile(r"\breq:\s*([\w/-]+(?:\s*,\s*[\w/-]+)*)")
+TEST_PATH = re.compile(r"(^|/)(tests?|e2e|specs?)/|(^|/)test_|[._-](test|spec)\.")
+
+
+def marks(path: str, text: str, docs_root: str) -> dict[int, list[str]]:
+    r"""Line number -> requirement IDs to highlight there (devpowers:vmodel markers).
+
+    A doc's requirement runs from its marker to the next marker or heading; a
+    test file highlights only the marker line, since a test's end is per-language.
+
+    >>> marks("docs/requirements/export.md", "# Export\n<!-- req: csv -->\nA CSV.\n## Other\ntext", "docs")
+    {2: ['requirements/export/csv'], 3: ['requirements/export/csv']}
+    >>> marks("tests/test_x.py", "import x\n# req: requirements/a/b, requirements/a/c\ndef test(): ...", "docs")
+    {2: ['requirements/a/b', 'requirements/a/c']}
+    """
+    # shortcut: a "#" line inside a code fence ends a doc block, parse fences if that misleads
+    out: dict[int, list[str]] = {}
+    cur = None
+    for n, line in enumerate(text.splitlines(), 1):
+        if path.endswith(".md"):
+            m = DOC_MARK.search(line)
+            if m:
+                cur = f"{path.removeprefix(docs_root + '/').removesuffix('.md')}/{m[1]}"
+            elif line.startswith("#"):
+                cur = None
+            if cur:
+                out[n] = [cur]
+        elif m := TEST_MARK.search(line):
+            out[n] = re.split(r"\s*,\s*", m[1])
+    return out
+
+
 def git(*args: str) -> str:
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
@@ -35,7 +68,7 @@ def parse(diff: str) -> list[dict]:
     cur: dict | None = None
     for line in diff.splitlines():
         if line.startswith("diff --git"):
-            cur = {"path": line.split(" b/", 1)[1], "new": False, "lines": [], "add": 0, "del": 0}
+            cur = {"path": line.split(" b/", 1)[1], "new": False, "lines": [], "add": 0, "del": 0, "marks": {}, "shown": set()}
             files.append(cur)
         elif cur is None:
             continue
@@ -57,7 +90,11 @@ def rows(f: dict) -> str:
 
     def row(cls: str, rid: str, o: object, n: object, text: str, label: str) -> str:
         btn = f'<button class="cm" type="button" aria-label="Comment on {label}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>'
-        return f'<tr{cls} id="{a}-{rid}" data-comment-target><td>{o}{btn}</td><td>{n}</td><td data-uncommentable>{text}</td></tr>'
+        # a removed line takes the requirement of the place it was removed from
+        ids = f["marks"].get(new, [])
+        f["shown"].update(ids)
+        req = f' data-req="{" ".join(ids)}"' if ids else ""
+        return f'<tr{cls} id="{a}-{rid}"{req} data-comment-target><td>{o}{btn}</td><td>{n}</td><td data-uncommentable>{text}</td></tr>'
 
     for line in f["lines"]:
         if line.startswith("@@"):
@@ -91,36 +128,45 @@ def counts(f: dict, new_label: str) -> str:
 
 
 def page(files: list[dict], pr: str, pr_title: str, pr_url: str, key: str, base: str) -> str:
+    body = {f["path"]: rows(f) for f in files}  # fills f["shown"]
+    reqs = "".join(f"<option>{r}</option>" for r in sorted(set().union(*(f["shown"] for f in files))))
     items = "".join(
         f'<li data-f="{anchor(f["path"])}"><a href="#{anchor(f["path"])}">{html.escape(f["path"])}</a> '
         f"{counts(f, 'new · ')}</li>"
         for f in files
     )
     sections = "".join(
-        f'<section id="{anchor(f["path"])}"><h2><span>{html.escape(f["path"])}</span><span class="hr">'
+        f'<section id="{anchor(f["path"])}" data-md="{int(f["path"].endswith(".md"))}" data-reqs="{" ".join(sorted({i for ids in f["marks"].values() for i in ids}))}"'
+        f' data-add="{f["add"]}" data-del="{f["del"]}"><h2><span>{html.escape(f["path"])}</span><span class="hr">'
         f"{counts(f, 'new file · ')}"
         f'<label class="vw"><input type="checkbox" data-f="{anchor(f["path"])}" data-h="{digest(f)}"> Viewed</label>'
         "</span></h2>"
-        f'<div class="scroll"><table class="diff">{rows(f)}</table></div>'
+        f'<div class="scroll"><table class="diff">{body[f["path"]]}</table></div>'
         f'<a class="top" href="#files">Back to the file list</a></section>'
         for f in files
     )
-    added, removed = sum(f["add"] for f in files), sum(f["del"] for f in files)
     return string.Template(TEMPLATE.read_text(encoding="utf-8")).substitute(
         pr=html.escape(pr), pr_title=html.escape(pr_title), pr_url=html.escape(pr_url), base=html.escape(base),
-        count=len(files), added=added, removed=removed, items=items, sections=sections, key=repr(key),
+        reqs=reqs, items=items, sections=sections, key=repr(key),
     )
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Write an HTML page of a branch's Markdown changes.")
+    ap = argparse.ArgumentParser(description="Write an HTML page of a branch's doc and test changes.")
     ap.add_argument("--pr", required=True, help="PR number, for the title and the Viewed key")
     ap.add_argument("--pr-title", required=True)
     ap.add_argument("--pr-url", required=True)
     ap.add_argument("--base", default="origin/main", help="compared as BASE...HEAD")
-    ap.add_argument("--out", default=".md-diff/index.html")
+    ap.add_argument("--docs-root", default="docs", help="a requirement ID is the page's path under it")
+    ap.add_argument("--out", default=".vmodel-diff/index.html")
     a = ap.parse_args()
-    files = parse(git("diff", f"{a.base}...HEAD", "--", "*.md"))
+    files = []
+    for f in parse(git("diff", f"{a.base}...HEAD")):
+        # shortcut: a deleted file has no HEAD text, so it lands in Non-req; read the base side if that matters
+        head = subprocess.run(["git", "show", f"HEAD:{f['path']}"], capture_output=True, text=True).stdout
+        f["marks"] = marks(f["path"], head, a.docs_root)
+        if f["path"].endswith(".md") or f["marks"] or TEST_PATH.search(f["path"]):
+            files.append(f)
     key = f"pr{a.pr}-md-viewed"
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)

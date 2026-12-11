@@ -46,7 +46,7 @@ The GitHub skills need `GH_TOKEN` set.
 - **screenshots** — Run the project's existing Playwright tests, collect the screenshots they write (inline `page.screenshot()` calls by default; `screenshot: 'on'` per test with `--screenshot-on`), and post-process them into a single self-contained `index.html` (base64-embedded). By default scoped to the tests worked on in the current session; `/screenshots all` reports the full suite. PR-ready visual record; no parallel capture script to maintain.
   - CLI: `npx`/`node` or `pytest`/`uv`, plus `playwright` browsers (`playwright install chromium`)
   - CLI: `git`
-- **md-diff** — Build one HTML page of a branch's `.md` changes (file list, per-file Viewed checkboxes, per-line comments) and publish it as a claude.ai artifact; a comment sent to Claude from the page gets the doc edited and the page republished.
+- **vmodel-diff** — Build one HTML page of a branch's doc and test changes with three views (every `.md` file; files naming a `req:` requirement, with one requirement highlighted; docs and tests naming none), with a file list, per-file Viewed checkboxes and per-line comments, and publish it as a claude.ai artifact; a comment sent to Claude from the page gets the doc edited and the page republished.
   - MCP: `github` (bundled; for the PR lookup), `claude-artifacts` (to publish)
   - CLI: `git`, `python3`
 - **claudeai-setup** — Scaffold a project's `claudeai/` scripts (`_guard.sh`, `run.sh`, one `setup_<svc>.sh` per service) and its project-level `claudeai-run` skill, so a Claude Code web (cloud) session can start the backing services CI gets from Docker. Services come from the project's CI or from the user.
