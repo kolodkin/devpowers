@@ -14,8 +14,10 @@ Turns a YAML scenario into a finished MP4 in one pass. You bring a running targe
 - ffmpeg converts to MP4 and adds background music with fade in/out.
 
 Files:
-- `scripts/record_demo.py` — the recorder (needs `playwright`, `pyyaml`, `ffmpeg`).
-- `scripts/make_music.py` — the generated pad behind `--music auto` (needs `numpy`).
+- `scripts/record_demo.js` — the recorder. Needs `node`, `playwright`, `ffmpeg`, and for a
+  YAML scenario `yaml` or `js-yaml` (a `.json` scenario needs neither). Run it from the
+  project root: it takes the modules the project has installed.
+- `scripts/make_music.js` — the generated pad behind `--music auto`.
 - `assets/xterm.js`, `assets/xterm.css` — xterm.js 5.5, inlined so no network is needed.
 
 ## Workflow
@@ -25,8 +27,8 @@ Files:
    - start the app as the config's `webServer` (or the e2e run script) does: same port,
      env and seeded test data;
    - take selectors and click-paths from the e2e specs, page objects and helpers;
-   - when the recorder's own browser can't launch, install the Python `playwright` at the
-     project's Node version, so both look for the same browser build.
+   - nothing to install: the recorder uses the project's Playwright, and falls back to
+     another installed copy when that one lacks its browser or video encoder.
    Without one, start at step 1.
 1. **Get the target running where the browser can reach it:** locally (`127.0.0.1`), with
    the repo's own run script or skill, or at a reachable URL. Put made-up sample data on
@@ -64,14 +66,14 @@ Files:
 ## Commands
 
 ```bash
-python3 scripts/record_demo.py scenario.yaml -o out/demo.mp4                 # generated music
-python3 scripts/record_demo.py scenario.yaml -o out/demo.mp4 --music track.mp3 --volume 0.3
-python3 scripts/record_demo.py scenario.yaml -o out/demo.mp4 --no-music --gif --speed 1.3
+node scripts/record_demo.js scenario.yaml -o out/demo.mp4                 # generated music
+node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --music track.mp3 --volume 0.3
+node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --no-music --gif --speed 1.3
 ```
 
 `--speed` > 1 shortens waits and typing; `--gif` also writes a 960-px GIF.
 A supplied music track is looped and trimmed to the video length.
-Generated music: `python3 scripts/make_music.py -d 45 --mood calm|bright --bpm 92 -o m.wav`.
+Generated music: `node scripts/make_music.js -d 45 --mood calm|bright --bpm 92 -o m.wav`.
 
 ## Scenario format
 
