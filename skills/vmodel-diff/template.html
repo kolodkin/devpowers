@@ -42,9 +42,10 @@ table.diff{border-collapse:collapse;width:100%;font:var(--fs,13px)/1.5 "JetBrain
 .diff td:nth-child(-n+2){width:1%;text-align:right;color:var(--mute);white-space:nowrap;user-select:none;padding:0 6px}
 .diff tr.a td:last-child{background-color:var(--addbg)}.diff tr.d td:last-child{background-color:var(--delbg)}
 .diff tr.a td:nth-child(2){color:var(--grn)}.diff tr.d td:first-child{color:var(--red)}
-.diff tr.h td{background:var(--hbg);color:var(--mute);padding:4px 10px}
+.diff tr.h td{background:var(--hbg);color:var(--mute);padding:4px 10px;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
 .top{display:inline-block;margin-top:4px;color:var(--mute);font-size:14px;padding:12px 0 0}
-@media(max-width:600px){.diff td{padding:0 6px}}
+/* phone: files run edge to edge, line numbers start at the screen edge */
+@media(max-width:600px){.diff td{padding:0 6px}main.band{padding-inline:0}main section,#files ol,.scroll{border-radius:0!important;border-inline:0}main section{padding:12px 0}section h2,.top{padding-inline:12px}}
 .hr{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .vw{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer;min-height:44px;padding:0 16px}
 .vw input{width:18px;height:18px;accent-color:var(--grn);margin:0}
