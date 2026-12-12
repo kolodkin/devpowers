@@ -34,7 +34,9 @@ h1{font-size:clamp(32px,5vw,52px);line-height:1.05;font-weight:800;font-stretch:
 #files a{color:var(--ink);font-weight:600;text-decoration:none;overflow-wrap:anywhere}#files a:hover,#files a:focus-visible{text-decoration:underline}
 .n{color:var(--mute);font-size:14px;white-space:nowrap}
 h2{font-size:20px;font-weight:800;margin:0 0 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;overflow-wrap:anywhere}
-section{margin-top:28px;padding:16px 20px}section.done h2{margin:0}
+section{margin-top:28px;padding:16px 20px}
+/* the file name stays in view under the bar while its diff scrolls */
+main section h2{position:sticky;top:var(--bh,53px);z-index:2;padding:8px 0;background:var(--bg)}section.done h2{margin:0}
 .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--pane)}
 table.diff{border-collapse:collapse;width:100%;font:var(--fs,13px)/1.5 "JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none}
 .diff td{padding:0 10px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -95,6 +97,8 @@ for(const b of boxes)b.addEventListener('change',()=>{
   if(b.checked){let next=document.getElementById(b.dataset.f).nextElementSibling;while(next&&next.hidden)next=next.nextElementSibling;if(next&&next.tagName==='SECTION')next.scrollIntoView({block:'start'})}
 });
 paint();
+// The bar wraps on narrow screens: file headers stick just below it.
+const bar=document.querySelector('.bar');new ResizeObserver(()=>document.documentElement.style.setProperty('--bh',bar.offsetHeight+'px')).observe(bar);
 // Display settings: one key for every PR's page.
 const fs=document.getElementById('fs'),wrap=document.getElementById('wrap'),DK='vmodel-diff:display';
 try{const d=JSON.parse(localStorage.getItem(DK)||'{}');if(d.fs)fs.value=d.fs;if(!fs.value)fs.value='13';if(d.wrap===false)wrap.checked=false}catch(e){}

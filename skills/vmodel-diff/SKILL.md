@@ -76,7 +76,8 @@ the publishing session wakes with the artifact and the thread.
   the dropdown (its file still shows under **All**), and a deleted
   file counts as naming no requirement.
 - A sticky header sets the diff text size and **Wrap lines** (off: long
-  lines scroll sideways), kept in the viewer's browser across PRs.
+  lines scroll sideways), kept in the viewer's browser across PRs. Each
+  file's name sticks under it while that file's diff scrolls past.
 - File list (`docs/requirements`, `user_guide`, `architecture`, `designs`,
   then the rest), then one section per file with old and new line numbers.
 - **Viewed** (at the top and bottom of each file) collapses it, ticks it in the list and scrolls to the next.
