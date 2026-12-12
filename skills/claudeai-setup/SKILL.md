@@ -1,6 +1,6 @@
 ---
 name: claudeai-setup
-description: Use when a project needs its backing services (databases, object stores, queues, daemons) runnable inside the Claude Code web (cloud) container, where Docker is unavailable - e.g. "/claudeai-setup", "set up claudeai-run", "add redis to claudeai", "make the CI services run in the cloud session", or tests fail there because a service CI provides is missing.
+description: Use when a project needs its backing services (databases, object stores, queues, daemons) runnable inside the Claude Code web (cloud) container instead of CI's Docker services - e.g. "/claudeai-setup", "set up claudeai-run", "add redis to claudeai", "make the CI services run in the cloud session", or tests fail there because a service CI provides is missing.
 ---
 
 # claudeai-setup
@@ -23,7 +23,8 @@ skill, so a cloud session can start the services CI gets from Docker.
 |----------------------------------------|-----------------------------------|-------------------------------------------------------------|
 | `claudeai/_guard.sh`                   | `templates/_guard.sh` (as is)     | Refuses to run outside the web container                    |
 | `claudeai/setup_<svc>.sh`              | `templates/setup_service.sh`      | One per service: reuse, install, start, `stop`              |
-| `claudeai/run.sh`                      | `templates/run.sh`                | Only entry point: start all or `--<svc>`, `stop` in reverse |
+| `claudeai/run.sh`                      | `templates/run.sh`                | Only entry point: start `--<svc>`, `stop` in reverse        |
+| `claudeai/env.sh`                      | `templates/env.sh`                | Exports endpoints of the services that answer               |
 | `.claude/skills/claudeai-run/SKILL.md` | `templates/claudeai-run.SKILL.md` | Tells future sessions how to start and use them             |
 
 Keep this shape. There is no `claudeai/setup.sh`: `run.sh` installs whatever
@@ -45,8 +46,10 @@ template marks its project-specific parts with `# EDIT:` and
 
 ## 2. Pick an install method per service
 
-The web container has no Docker daemon, and runs as root. In order of
-preference:
+The web container runs as root. `dockerd` is installed but not running, and
+privileged containers work, but Docker Hub returns 429 on the shared egress
+IP and containers do not trust the session proxy CA (section 4). So for a
+plain service, in order of preference:
 
 1. Already installed — check with `command -v` and e.g.
    `ls /usr/lib/postgresql/*/bin`.
@@ -62,7 +65,7 @@ not work around it.
 ## 3. Write the scripts
 
 Copy the templates into `claudeai/`, fill them in, `chmod +x` all but
-`_guard.sh`. Per service, match CI: same version, port, credentials.
+`_guard.sh` and `env.sh` (both sourced). Per service, match CI: same version, port, credentials.
 
 - **Server refuses to run as root** (Postgres, MySQL): run it as its system
   user with `runuser -u <user> --`, and `chown` its data dir and log.
@@ -76,27 +79,52 @@ Copy the templates into `claudeai/`, fill them in, `chmod +x` all but
   already up.
 - **Steps that need several services** (schema migrations): the slot in
   `run.sh`, after the start loop, run only when all of them were selected.
-- **Tests need connection env vars**: add `claudeai/env.sh` with `export`
-  lines mirroring CI, and have the project skill say to `source` it.
+- **Tests need connection env vars**: `claudeai/env.sh` exports each endpoint
+  only while its service answers and unsets it otherwise, so tests fall back
+  instead of hitting a dead port after a partial start. Credentials and paths
+  a `setup_<svc>.sh` needs before its service is up stay unconditional.
+  `run.sh` sources it after the start loop, before multi-service steps, never
+  at the top.
+- **No "start all"**: services serve different test groups. Every service is
+  a `run.sh` flag with its port and purpose; no flags prints that table and
+  exits 2. `stop` with no flags still stops all.
 
 Add `.cache/` to `.gitignore`.
 
-## 4. Verify
+## 4. Docker
+
+Only when the tests need them.
+
+- **dockerd**: start by hand, `setsid dockerd --registry-mirror=https://mirror.gcr.io &`.
+  The first start after a container restart can time out on its containerd:
+  retry once, waiting up to 60s each time.
+- **Docker Hub 429**: mirror.gcr.io first everywhere. dockerd
+  `--registry-mirror`; buildkitd.toml `[registry."docker.io"] mirrors = ["mirror.gcr.io"]`.
+- **Session proxy CA**: build containers (`docker build`, buildkitd) do not
+  trust `/root/.ccr/ca-bundle.crt`, so pip, Maven etc. inside them fail TLS.
+  Mount it into long-lived containers you run:
+  `-v /root/.ccr/ca-bundle.crt:/etc/ssl/certs/ca-certificates.crt:ro`. For a
+  Dockerfile you can't edit, download the wheels on the host into the local
+  package index the build points at.
+
+## 5. Verify
 
 ```bash
-claudeai/run.sh            # installs, ends with "[run] up: <all services>"
-claudeai/run.sh stop
-claudeai/run.sh --<svc>    # starts only that service
-claudeai/run.sh            # restarts from the installed state, no downloads
-claudeai/run.sh            # second run: every service "already up"
+claudeai/run.sh                      # prints the service table, exits 2
+claudeai/run.sh --<svc> --<svc2>     # installs, ends with "[run] up: <svc> <svc2>"
+claudeai/run.sh stop                 # stops all
+claudeai/run.sh --<svc>              # restarts from the installed state, no downloads
+claudeai/run.sh --<svc>              # second run: "already up"
+(. claudeai/env.sh; env | grep <VAR>)   # only the running service's endpoint
 ```
 
 Then run one test that needs the services, the way CI runs it. Report any
 step that did not pass with its `.cache/<svc>.log` output; do not write the
 project skill for services that never came up.
 
-## 5. Write the project skill
+## 6. Write the project skill
 
 Fill `templates/claudeai-run.SKILL.md` into
 `.claude/skills/claudeai-run/SKILL.md`: one numbered line per service with
-its port and credentials, and the exact test command from step 4.
+its flag, port, credentials and the tests it serves, the exact test command
+from step 5.
