@@ -42,12 +42,13 @@ table.diff{border-collapse:collapse;width:100%;font:var(--fs,13px)/1.5 "JetBrain
 .diff tr.a td:last-child{background-color:var(--addbg)}.diff tr.d td:last-child{background-color:var(--delbg)}
 .diff tr.a td:nth-child(2){color:var(--grn)}.diff tr.d td:first-child{color:var(--red)}
 .diff tr.h td{background:var(--hbg);color:var(--mute);padding:4px 10px;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
-.top{display:inline-block;margin-top:4px;color:var(--mute);font-size:14px;padding:12px 0 0}
+.ft{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px}
+.top{color:var(--mute);font-size:14px}
 .hr{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .vw{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer;min-height:44px;padding:0 16px}
 .vw input{width:18px;height:18px;accent-color:var(--grn);margin:0}
 .vw:has(input:checked){border-color:var(--grn);color:var(--grn)}
-section.done .scroll,section.done .top{display:none}
+section.done .scroll,section.done .ft{display:none}
 section.done h2{color:var(--mute)}
 li.done a{color:var(--mute)!important;text-decoration:line-through}
 li.done::before{content:"✓";color:var(--grn);font-weight:800;margin-right:8px}
@@ -64,7 +65,7 @@ li.done::before{content:"✓";color:var(--grn);font-weight:800;margin-right:8px}
 .pick select{font:inherit;font-weight:600;color:var(--ink);padding:0 16px;min-height:44px;max-width:100%}
 .diff tr.hl td:last-child{box-shadow:inset 4px 0 var(--selbar);background-image:linear-gradient(var(--selbg),var(--selbg))}
 .prog button{font:inherit;color:var(--ink);padding:4px 14px;margin-left:12px;cursor:pointer;min-height:32px}
-@media(max-width:600px){main.band{padding-inline:0}#files ol,main section,.scroll{border-radius:0;border-inline:0}.diff td{padding:0 6px}main section{padding:12px 0}main section h2,.top{padding-inline:12px}.diff td:first-child{padding-left:2px}}
+@media(max-width:600px){main.band{padding-inline:0}#files ol,main section,.scroll{border-radius:0;border-inline:0}.diff td{padding:0 6px}main section{padding:12px 0}main section h2,.ft{padding-inline:12px}.diff td:first-child{padding-left:2px}}
 </style></head><body>
 <div class="bar" role="toolbar" aria-label="Display"><b>V-model diff · PR $pr</b><select id="fs" aria-label="Text size"><option value="11">Text 11 px</option><option value="12">Text 12 px</option><option value="13" selected>Text 13 px</option><option value="14">Text 14 px</option><option value="16">Text 16 px</option><option value="18">Text 18 px</option></select><label class="tg"><input type="checkbox" id="wrap" checked> Wrap lines</label></div>
 <header class="band"><h1>V-model diff of PR $pr</h1>
@@ -84,8 +85,9 @@ function paint(){
   for(const b of boxes){const f=b.dataset.f,on=seen[f]===b.dataset.h;b.checked=on;
     document.getElementById(f).classList.toggle('done',on);
     document.querySelector('li[data-f="'+f+'"]').classList.toggle('done',on)}
-  const n=boxes.filter(b=>b.checked).length;
-  prog.textContent=n+' of '+boxes.length+' viewed';
+  // two boxes per file (header and footer): count files
+  const n=document.querySelectorAll('main section.done').length;
+  prog.textContent=n+' of '+document.querySelectorAll('main section').length+' viewed';
   if(n){const r=document.createElement('button');r.type='button';r.textContent='Clear';r.onclick=()=>{seen={};save();paint()};prog.append(r)}
 }
 for(const b of boxes)b.addEventListener('change',()=>{

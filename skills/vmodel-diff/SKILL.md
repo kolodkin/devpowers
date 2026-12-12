@@ -79,7 +79,7 @@ the publishing session wakes with the artifact and the thread.
   lines scroll sideways), kept in the viewer's browser across PRs.
 - File list (`docs/requirements`, `user_guide`, `architecture`, `designs`,
   then the rest), then one section per file with old and new line numbers.
-- **Viewed** collapses a file, ticks it in the list and scrolls to the next.
+- **Viewed** (at the top and bottom of each file) collapses it, ticks it in the list and scrolls to the next.
   Ticks live in the viewer's browser (`localStorage`, one key per PR). A tick
   is tied to that file's diff, so a new commit clears only the files it
   changed.

@@ -135,14 +135,14 @@ def page(files: list[dict], pr: str, pr_title: str, pr_url: str, key: str, base:
         f"{counts(f, 'new · ')}</li>"
         for f in files
     )
+    vw = lambda f: f'<label class="vw"><input type="checkbox" data-f="{anchor(f["path"])}" data-h="{digest(f)}"> Viewed</label>'
     sections = "".join(
         f'<section id="{anchor(f["path"])}" data-md="{int(f["path"].endswith(".md"))}" data-reqs="{" ".join(sorted({i for ids in f["marks"].values() for i in ids}))}"'
         f' data-add="{f["add"]}" data-del="{f["del"]}"><h2><span>{html.escape(f["path"])}</span><span class="hr">'
         f"{counts(f, 'new file · ')}"
-        f'<label class="vw"><input type="checkbox" data-f="{anchor(f["path"])}" data-h="{digest(f)}"> Viewed</label>'
-        "</span></h2>"
+        f"{vw(f)}</span></h2>"
         f'<div class="scroll"><table class="diff">{body[f["path"]]}</table></div>'
-        f'<a class="top" href="#files">Back to the file list</a></section>'
+        f'<div class="ft"><a class="top" href="#files">Back to the file list</a>{vw(f)}</div></section>'
         for f in files
     )
     return string.Template(TEMPLATE.read_text(encoding="utf-8")).substitute(
