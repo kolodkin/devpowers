@@ -83,6 +83,8 @@ the publishing session wakes with the artifact and the thread.
   Ticks live in the viewer's browser (`localStorage`, one key per PR). A tick
   is tied to that file's diff, so a new commit clears only the files it
   changed.
+- Each file's footer links to it on GitHub at the current branch (the commit
+  when HEAD is detached).
 - A click on a line's numbers (a **+** shows there on hover) opens
   claude.ai's comment composer on that line and highlights the line while the
   composer is open. The page places the pins itself, so nothing else on it
