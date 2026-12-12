@@ -1,0 +1,42 @@
+# Overlay + paste: clipboard + capture. Start the app first: node app.js
+# The agent's lines are scripted; the comment is a real POST to the app's API.
+title: Hand a note to your agent
+subtitle: the tab stays live the whole time
+title_duration: 2.5
+scenes:
+  - type: browser
+    url: http://127.0.0.1:4173/
+    wait_until: load              # the event stream keeps the network busy
+    steps:
+      - wait_for: 'text=connected'
+      - caption: "1 · A draft that lives only in this tab"
+      - type: {selector: '#draft', text: "Ship 1.26 after the smoke test", delay: 40}
+      - capture: {as: NOTE_ID, selector: '#note', attr: data-id}
+      - caption: "2 · Click Share…"
+      - click: '#share'
+      - caption: "2 · …the link is copied to the clipboard"
+      - hover: '#toast'           # keeps the toast open while it is read
+        pause: 2
+  - type: terminal
+    overlay: true                 # drawn over the page: no reload, the stream stays open
+    window_title: agent
+    prompt: "\e[1;35m›\e[0m "
+    steps:
+      - wait: 2.5                 # the empty prompt first
+      - caption: "3 · Paste the link (Ctrl+V)"
+      - wait: 2.5
+      - paste: clipboard
+        output: |
+          Reading the note… adding a comment through the app's API.
+        pause: 2.5
+  - type: browser                 # no url: the same live page
+    steps:
+      - caption: "4 · The comment arrives live — same tab, draft kept"
+      - run: "curl -sf -X POST -d 'Agent: smoke test passed' 'http://127.0.0.1:4173/api/notes/${NOTE_ID}/comments'"
+      - wait_for: '#comments li'
+      - highlight: '#comments li'
+        pause: 2.5
+      - highlight: '#draft'
+        pause: 2
+outro: demo-recorder
+outro_subtitle: overlay · paste · capture

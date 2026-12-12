@@ -35,24 +35,26 @@ function loadScenario(file) {
   return (yaml.parse || yaml.load)(text);
 }
 
-const expandEnv = (s) => s.replace(/\$(\w+)|\$\{(\w+)\}/g, (m, a, b) => process.env[a || b] ?? m);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
+// Stacking, top down: cursor dot, caption bar, the recorder's layer (terminal, title card), the page.
+const Z = { cursor: 2147483647, caption: 2147483646, layer: 2147483645 };
+
 // Runs in the page: the cursor dot and the caption bar.
-function overlay() {
+function cursorAndCaption(Z) {
   if (window.top !== window || document.getElementById('__demo_cursor')) return; // not once per iframe
   const c = document.createElement('div');
   c.id = '__demo_cursor';
   Object.assign(c.style, { position: 'fixed', left: '-40px', top: '-40px', width: '22px', height: '22px',
     borderRadius: '50%', background: 'rgba(255,80,80,.35)', border: '2px solid rgba(255,80,80,.9)',
-    zIndex: 2147483647, pointerEvents: 'none', transform: 'translate(-50%,-50%)',
+    zIndex: Z.cursor, pointerEvents: 'none', transform: 'translate(-50%,-50%)',
     transition: 'width .12s, height .12s' });
   const cap = document.createElement('div');
   cap.id = '__demo_caption';
   Object.assign(cap.style, { position: 'fixed', left: '50%', bottom: '36px', transform: 'translateX(-50%)',
     maxWidth: '80%', padding: '12px 22px', borderRadius: '12px', background: 'rgba(15,17,22,.86)',
     color: '#fff', font: '600 22px/1.3 system-ui, -apple-system, Segoe UI, sans-serif',
-    zIndex: 2147483646, pointerEvents: 'none', opacity: '0', transition: 'opacity .3s',
+    zIndex: Z.caption, pointerEvents: 'none', opacity: '0', transition: 'opacity .3s',
     boxShadow: '0 6px 24px rgba(0,0,0,.35)', textAlign: 'center' });
   const add = () => { document.body.appendChild(c); document.body.appendChild(cap); };
   if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
@@ -62,11 +64,11 @@ function overlay() {
   window.__demoCaption = (t) => { cap.textContent = t || ''; cap.style.opacity = t ? '1' : '0'; };
 }
 
-const titleHtml = (s) => `<!doctype html><html><body style="margin:0;height:100vh;display:flex;flex-direction:column;
+const titleHtml = (s) => `<div style="height:100%;display:flex;flex-direction:column;
 align-items:center;justify-content:center;background:${s.background || 'linear-gradient(135deg,#141824,#26324a)'};color:#fff;
 font-family:system-ui,-apple-system,Segoe UI,sans-serif">
 <div style="font-size:56px;font-weight:700;letter-spacing:-.02em">${esc(s.title)}</div>
-<div style="font-size:26px;opacity:.7;margin-top:14px">${esc(s.subtitle)}</div></body></html>`;
+<div style="font-size:26px;opacity:.7;margin-top:14px">${esc(s.subtitle)}</div></div>`;
 
 // A step is a bare name or a one-key map, plus an optional `pause`.
 function parseStep(step, bare) {
@@ -77,7 +79,17 @@ function parseStep(step, bare) {
 
 class Recorder {
   constructor(page, speed) {
-    Object.assign(this, { page, speed, waitUntil: 'networkidle' });
+    Object.assign(this, { page, speed, waitUntil: 'networkidle', vars: {} });
+  }
+
+  // $NAME / ${NAME} from `capture:` values, then (env = true) from the environment
+  expand(s, env = true) {
+    return String(s).replace(/\$\{(\w+)\}|\$(\w+)/g,
+      (m, a, b) => this.vars[a || b] ?? (env ? process.env[a || b] : undefined) ?? m);
+  }
+
+  clipboard() {
+    return this.page.evaluate(() => navigator.clipboard.readText());
   }
 
   sleep(s) {
@@ -86,6 +98,26 @@ class Recorder {
 
   caption(text) {
     return this.page.evaluate((t) => window.__demoCaption && window.__demoCaption(t), text);
+  }
+
+  // A full-screen layer for a terminal or title scene: over the live page (overlay: true, so the
+  // tab's state survives) or on a blank page that replaces it.
+  async showLayer(scene, html) {
+    if (!scene.overlay) {
+      await this.page.setContent("<!doctype html><body style='margin:0;background:#141824'></body>");
+      await this.page.evaluate(cursorAndCaption, Z);
+    }
+    await this.page.evaluate(([html, z]) => {
+      const d = document.createElement('div');
+      d.id = '__demo_layer';
+      d.style.cssText = `position:fixed;inset:0;z-index:${z}`;
+      d.innerHTML = html;
+      document.body.appendChild(d);
+    }, [html, Z.layer]);
+  }
+
+  hideLayer() {
+    return this.page.evaluate(() => document.getElementById('__demo_layer')?.remove());
   }
 
   async moveTo(selector) {
@@ -118,7 +150,7 @@ class Recorder {
     const { kind, arg, step } = parseStep(raw, (s) => ({ [s]: null }));
     if (await this.commonStep(kind, arg)) {
     } else if (kind === 'goto') {
-      await p.goto(arg, { waitUntil: this.waitUntil });
+      await p.goto(this.expand(arg), { waitUntil: this.waitUntil });
     } else if (kind === 'click') {
       await (await this.moveTo(arg)).click();
     } else if (kind === 'hover') {
@@ -150,8 +182,17 @@ class Recorder {
       await p.evaluate(arg);
     } else if (kind === 'run') {
       // a real command while the page is on screen, e.g. an API call the page reacts to
-      const r = spawnSync(expandEnv(arg), { shell: true, encoding: 'utf8', timeout: 120000 });
+      const r = spawnSync(this.expand(arg), { shell: true, encoding: 'utf8', timeout: 120000 });
       if (r.status !== 0) throw new Error(`run step failed (${r.status}): ${arg}\n${r.stdout}${r.stderr}`);
+    } else if (kind === 'capture') {
+      // a value only known while recording, for $NAME in later run:, paste: and url values
+      let v;
+      if (arg.clipboard) v = await this.clipboard();
+      else if (arg.eval) v = await p.evaluate(arg.eval);
+      else if (arg.attr) v = await p.locator(arg.selector).first().getAttribute(arg.attr);
+      else v = await p.locator(arg.selector).first().evaluate((e) => e.value ?? e.innerText);
+      if (v == null) throw new Error(`capture ${arg.as}: nothing read`);
+      this.vars[arg.as] = String(v).trim();
     } else if (kind === 'dialog') {
       // answers the next alert/confirm/prompt (native dialogs are not in the video)
       p.once('dialog', (d) => d.accept(String(arg)));
@@ -165,24 +206,29 @@ class Recorder {
     const theme = scene.theme || { background: '#0f1116', foreground: '#e6e6e6' };
     const cols = scene.cols ?? 100;
     const read = (f) => fs.readFileSync(path.join(ASSETS, f), 'utf8');
-    // var, not const: setContent keeps the window, so a second terminal scene would redeclare it and throw
-    await this.page.setContent(`<!doctype html><html><head><style>${read('xterm.css')}
-      body{margin:0;height:100vh;background:#1c1f26;display:flex;align-items:center;justify-content:center}
-      .win{width:92%;height:86%;border-radius:12px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);
+    // selectors scoped to the layer, so an overlay and the app's own classes leave each other alone
+    const L = '#__demo_layer';
+    await this.showLayer(scene, `<style>${read('xterm.css')}
+      ${L}{background:#1c1f26;display:flex;align-items:center;justify-content:center}
+      ${L} .win{width:92%;height:86%;border-radius:12px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);
            background:${theme.background};display:flex;flex-direction:column}
-      .bar{height:34px;display:flex;align-items:center;gap:8px;padding:0 14px;background:#2a2e37;
-           color:#aaa;font:13px system-ui} .d{width:12px;height:12px;border-radius:50%}
-      #t{flex:1;padding:14px}</style></head><body>
+      ${L} .bar{height:34px;display:flex;align-items:center;gap:8px;padding:0 14px;background:#2a2e37;
+           color:#aaa;font:13px system-ui} ${L} .d{width:12px;height:12px;border-radius:50%}
+      ${L} .t{flex:1;padding:14px}</style>
       <div class="win"><div class="bar"><span class="d" style="background:#ff5f57"></span>
       <span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span>
-      <span style="margin-left:10px">${esc(scene.window_title ?? 'terminal')}</span></div><div id="t"></div></div>
-      <script>${read('xterm.js')}</script><script>
-      var term = new Terminal({fontSize:${scene.font_size ?? 18}, cols:${cols}, cursorBlink:true, convertEol:true,
-        fontFamily:'DejaVu Sans Mono, Menlo, monospace', theme:${JSON.stringify(theme)}});
-      term.open(document.getElementById('t'));
-      window.w = s => new Promise(r => term.write(s, r));
-      </script></body></html>`);
-    await this.page.evaluate(overlay);
+      <span style="margin-left:10px">${esc(scene.window_title ?? 'terminal')}</span></div><div class="t"></div></div>`);
+    // loaded into a private module object, so the app's globals (an AMD define, its own Terminal) stay as they are
+    if (!(await this.page.evaluate(() => !!window.__DemoTerminal))) {
+      await this.page.evaluate(`(() => { var module = {}, exports = {}, define;\n${read('xterm.js')}
+        ;window.__DemoTerminal = module.exports.Terminal; })()`);
+    }
+    await this.page.evaluate((opts) => {
+      const term = new window.__DemoTerminal({ ...opts, cursorBlink: true, convertEol: true,
+        fontFamily: 'DejaVu Sans Mono, Menlo, monospace' });
+      term.open(document.querySelector('#__demo_layer .t'));
+      window.__demoWrite = (s) => new Promise((r) => term.write(s, r));
+    }, { fontSize: scene.font_size ?? 18, cols, theme });
     this.prompt = scene.prompt ?? '\x1b[1;32m$\x1b[0m ';
     this.cwd = (scene.cwd ?? process.cwd()).replace(/^~/, os.homedir());
     this.env = { ...process.env, TERM: 'xterm-256color', COLUMNS: String(cols), FORCE_COLOR: '1',
@@ -191,27 +237,33 @@ class Recorder {
   }
 
   tw(s) {
-    return this.page.evaluate((s) => window.w(s), s);
+    return this.page.evaluate((s) => window.__demoWrite(s), s);
   }
 
   async terminalStep(raw) {
     const bare = (s) => (['clear', 'hide_caption'].includes(s) ? { [s]: null } : { run: s });
     const { kind, arg, step } = parseStep(raw, bare);
-    if (kind === 'run' || kind === 'type_only') {
-      for (const ch of arg) {
-        await this.tw(ch);
-        await this.page.waitForTimeout((step.delay ?? 45) / this.speed);
+    if (kind === 'run' || kind === 'type_only' || kind === 'paste') {
+      // captures only: an env $VAR stays as typed (the shell expands it), so a secret never shows
+      const text = kind === 'paste' && arg === 'clipboard' ? await this.clipboard() : this.expand(arg, false);
+      if (kind === 'paste') {
+        await this.tw(text);
+      } else {
+        for (const ch of text) {
+          await this.tw(ch);
+          await this.page.waitForTimeout((step.delay ?? 45) / this.speed);
+        }
       }
       await this.sleep(0.35);
       await this.tw('\r\n');
-      if (kind === 'run') {
-        let out = step.output;
-        if (out == null) {
-          const r = spawnSync(arg, { shell: true, cwd: this.cwd, env: this.env, encoding: 'utf8',
-            timeout: (step.timeout ?? 120) * 1000 });
-          out = (r.stdout || '') + ((step.stderr ?? true) ? r.stderr || '' : '');
-        }
-        let lines = out.replace(/\r\n/g, '\n').split('\n');
+      let out = step.output; // a paste is never executed: it may come from the page
+      if (out == null && kind === 'run') {
+        const r = spawnSync(text, { shell: true, cwd: this.cwd, env: this.env, encoding: 'utf8',
+          timeout: (step.timeout ?? 120) * 1000 });
+        out = (r.stdout || '') + ((step.stderr ?? true) ? r.stderr || '' : '');
+      }
+      if (out != null) {
+        let lines = String(out).replace(/\r\n/g, '\n').split('\n');
         if (lines.at(-1) === '') lines.pop();
         const limit = step.max_lines ?? 40;
         if (lines.length > limit) {
@@ -235,8 +287,7 @@ class Recorder {
   }
 
   async titleCard(scene) {
-    await this.page.setContent(titleHtml(scene));
-    await this.page.evaluate(overlay);
+    await this.showLayer(scene, titleHtml(scene));
     await this.sleep(scene.duration ?? 2.5);
   }
 }
@@ -272,7 +323,8 @@ async function main() {
       browser = await require(copy).chromium.launch();
       ctx = await browser.newContext({ viewport: { width, height }, recordVideo: { dir: work, size: { width, height } },
         ignoreHTTPSErrors: true, ...sc.context });
-      await ctx.addInitScript(overlay);
+      await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await ctx.addInitScript(cursorAndCaption, Z);
       page = await ctx.newPage();
       break;
     } catch (e) {
@@ -290,24 +342,25 @@ async function main() {
     console.log(`scene ${i + 1}: ${kind} ${scene.url || scene.title || ''}`);
     if (kind === 'title') {
       await rec.titleCard(scene);
-      continue;
-    }
-    if (kind === 'terminal') {
-      await rec.openTerminal(scene);
-      await rec.sleep(0.6);
-      for (const st of scene.steps || []) await rec.terminalStep(st);
     } else {
-      rec.waitUntil = scene.wait_until || 'networkidle';
-      if (scene.url) {
-        // env expansion only here and in `run:`, so a secret never lands in typed text
-        await page.goto(expandEnv(scene.url), { waitUntil: rec.waitUntil });
-        await page.mouse.move(width / 2, height / 2);
-        await rec.sleep(0.8);
+      if (kind === 'terminal') {
+        await rec.openTerminal(scene);
+        await rec.sleep(0.6);
+        for (const st of scene.steps || []) await rec.terminalStep(st);
+      } else {
+        rec.waitUntil = scene.wait_until || 'networkidle';
+        if (scene.url) {
+          // env expansion only in url, goto: and browser run:, so a secret never lands in typed text
+          await page.goto(rec.expand(scene.url), { waitUntil: rec.waitUntil });
+          await page.mouse.move(width / 2, height / 2);
+          await rec.sleep(0.8);
+        }
+        for (const st of scene.steps || []) await rec.browserStep(st);
       }
-      for (const st of scene.steps || []) await rec.browserStep(st);
+      await rec.caption('');
+      await rec.sleep(scene.hold ?? 1);
     }
-    await rec.caption('');
-    await rec.sleep(scene.hold ?? 1);
+    if (scene.overlay) await rec.hideLayer(); // the next browser scene continues on the same live page
   }
   if (sc.outro) await rec.titleCard({ title: sc.outro, subtitle: sc.outro_subtitle });
   const video = page.video();

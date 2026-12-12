@@ -19,6 +19,8 @@ Files:
   project root: it takes the modules the project has installed.
 - `scripts/make_music.js` — the generated pad behind `--music auto`.
 - `assets/xterm.js`, `assets/xterm.css` — xterm.js 5.5, inlined so no network is needed.
+- `examples/live-share/` — `app.js` (a note app whose state lives in the tab) and
+  `scenario.yaml`, which uses `overlay`, `paste: clipboard` and `capture` together.
 
 ## Workflow
 
@@ -40,7 +42,7 @@ Files:
    when text repeats. App state persists between runs, so use a fresh data directory or
    instance when the story needs a clean start.
 3. **Write the scenario** (format below) from the story: one caption per idea,
-   1–2 s of `wait` after anything the viewer must read, 20–60 s total.
+   1–2 s of `wait` after anything the viewer must read, 20–60 s total. See Pacing.
 4. **Record** (see Commands).
 5. **Check before delivering.** Build a contact sheet and look at it:
    `ffmpeg -i out.mp4 -vf "fps=1/4,scale=640:-1,tile=4x4" -frames:v 1 sheet.png`.
@@ -62,6 +64,22 @@ Files:
   attached to the PR.
 - **CLI walkthrough** — terminal scenes only; use `comment:` lines as narration and
   `clear` between topics.
+
+- **App + another tool** (a terminal, an AI agent) — when the app keeps state in the tab
+  (a live connection, sessionStorage, unsaved edits), make the other tool's scenes
+  `overlay: true` so the page is never reloaded. Make the app's own changes real (its API
+  or endpoints, e.g. curl from a browser `run:` with a `capture:`d id), never faked in the
+  page, and say which parts are scripted (usually the other tool's replies).
+
+## Pacing
+
+- Keep captions short. Split one idea into a "…" pair ("3 · Click Share…" /
+  "3 · …the link is copied to the clipboard") so a caption never covers a toast or the
+  element being shown.
+- Hold transient UI: `hover:` a toast or tooltip so it stays open while the viewer reads it.
+- Slow down for anything that happens off-screen (clipboard, another app): show the empty
+  target (~2.5 s), caption the action ("paste the link (Ctrl+V)", ~2.5 s), then show the
+  result (~2.5 s).
 
 ## Commands
 
@@ -118,18 +136,27 @@ Browser steps (each may add `pause: <seconds>`, default 0.6):
 `scroll: pixels` · `wait: seconds` · `wait_for: selector` · `highlight: selector` · `eval: js` ·
 `run: cmd` (a real shell command while the page is on screen, e.g. an API call the page reacts
 to; fails the recording on a non-zero exit) · `dialog: text` (answers the next native
-alert/confirm/prompt, which the video cannot show — caption it).
+alert/confirm/prompt, which the video cannot show — caption it) ·
+`capture: {as: NAME, selector?, attr?, eval?, clipboard?: true}` (stores a value read now:
+the element's `attr`, else its value or text; an `eval` result; or the clipboard text).
 Reach into an iframe with `iframe.sel >> internal:control=enter-frame >> inner.sel`.
 Scene options: `url`, `wait_until` (also used by `goto:` steps), `hold` (seconds to linger at the end, default 1).
+A scene without `url` continues on the current page.
 
 Terminal steps: `run: cmd` (options: `output`, `max_lines`, `line_delay`, `stderr`,
-`timeout`, `delay` per typed char) · `type_only: cmd` · `comment: text` · `clear` ·
-`caption` · `hide_caption` · `wait`.
-Scene options: `window_title`, `cwd`, `env`, `prompt`, `font_size`, `theme`, `cols`.
+`timeout`, `delay` per typed char) · `type_only: cmd` · `paste: text` / `paste: clipboard`
+(the whole text, or what the page copied, at the prompt at once; never executed, optional
+scripted `output`) · `comment: text` · `clear` · `caption` · `hide_caption` · `wait`.
+Scene options: `window_title`, `cwd`, `env`, `prompt`, `font_size`, `theme`, `cols`, `overlay`.
 
-`$VAR` / `${VAR}` in a browser scene's `url` and in browser `run:` commands is expanded from the
-environment, for values only known at record time such as a session URL. Nothing else is
-expanded, so a secret in the environment never ends up typed on screen.
+`overlay: true` (terminal and title scenes) draws the window or card as a full-screen layer
+over the current page and removes it at the end, so the next browser scene continues on the
+same live page. Without it the scene replaces the page, losing the tab's state.
+
+`$NAME` / `${NAME}` is expanded from `capture:` values and the environment in browser `url`,
+`goto:` and `run:`, and from `capture:` values only in terminal `run:`, `type_only:` and
+`paste:`: those are typed on screen, so an environment `$VAR` stays as written (the shell
+expands it) and a secret never shows. Captures come from the page, so quote them in commands.
 
 ## Terminal mock
 
@@ -145,5 +172,11 @@ Output comes from one of two places:
 
 ## Notes
 
-- Clicks move a visible red cursor dot to the target; captions sit bottom-centre.
+- Clicks move a visible red cursor dot to the target; captions sit bottom-centre, above every
+  layer the recorder adds and just under the cursor dot.
+- The context is granted `clipboard-read` and `clipboard-write`.
+- No sound in a delivered video? Some in-app previews play muted. Check the track with
+  `ffmpeg -i out.mp4 -af volumedetect -f null -` (mean_volume around -91 dB is silence), and
+  send a short MP3 of the music alone, `ffmpeg -i out.mp4 -vn -t 15 music.mp3`, to tell a
+  silent file from a muted player.
 - 1280×720 is a good default; use `[1920, 1080]` for crisper full-screen playback.
