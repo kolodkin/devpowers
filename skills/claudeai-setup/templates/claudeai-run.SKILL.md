@@ -26,24 +26,36 @@ deliberate local run can override with `CLAUDEAI_ALLOW_LOCAL=1`.
 
 ## Start
 
+Start only the services the task needs; every service is a flag.
+`claudeai/run.sh` with no flags prints the table below and exits 2.
+
 ```bash
-claudeai/run.sh                  # all services
-claudeai/run.sh --__SVC__ ...    # only the services the task needs
+claudeai/run.sh --__SVC__ ...
 ```
 
-Start only what the task needs. Idempotently starts (reusing anything already up, installing anything missing),
-with the same credentials as the CI services in `__CI_FILE__`:
+Idempotent: reuses anything already up, installs anything missing, with the
+same credentials as the CI services in `__CI_FILE__`:
 
-1. **__SVC__** — `:__PORT__` (__CREDENTIALS__)
+1. **`--__SVC__`** — `:__PORT__` (__CREDENTIALS__), for __PURPOSE__
 
 Prints `[run] up: <services>` on success. A failure exits non-zero with a
 `[<svc>] error:` line pointing at its log under `.cache/`.
 
 ## Use
 
+`claudeai/env.sh` exports the endpoint of each service that answers now and
+unsets the rest, so source it after `run.sh`, in the shell that runs tests:
+
 ```bash
+. claudeai/env.sh
 __TEST_COMMAND__
 ```
+
+## CI suites
+
+One command each, mirroring its workflow; `stop` tears it down. Delete if none.
+
+- `claudeai/__SUITE__.sh [test args]` — __SUITE_PURPOSE__
 
 ## Stop
 
