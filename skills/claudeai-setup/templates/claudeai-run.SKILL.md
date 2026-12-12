@@ -51,12 +51,6 @@ unsets the rest, so source it after `run.sh`, in the shell that runs tests:
 __TEST_COMMAND__
 ```
 
-## CI suites
-
-One command each, mirroring its workflow; `stop` tears it down. Delete if none.
-
-- `claudeai/__SUITE__.sh [test args]` — __SUITE_PURPOSE__
-
 ## Stop
 
 ```bash

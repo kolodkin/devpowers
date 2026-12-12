@@ -25,8 +25,6 @@ skill, so a cloud session can start the services CI gets from Docker.
 | `claudeai/setup_<svc>.sh`              | `templates/setup_service.sh`      | One per service: reuse, install, start, `stop`              |
 | `claudeai/run.sh`                      | `templates/run.sh`                | Only entry point: start `--<svc>`, `stop` in reverse        |
 | `claudeai/env.sh`                      | `templates/env.sh`                | Exports endpoints of the services that answer               |
-| `claudeai/setup_k3s.sh`                | `templates/setup_k3s.sh`          | Only if tests need Kubernetes                               |
-| `claudeai/<suite>.sh`                  | `templates/suite.sh`              | One per CI suite with its own workflow (e.g. k8s e2e)       |
 | `.claude/skills/claudeai-run/SKILL.md` | `templates/claudeai-run.SKILL.md` | Tells future sessions how to start and use them             |
 
 Keep this shape. There is no `claudeai/setup.sh`: `run.sh` installs whatever
@@ -93,32 +91,21 @@ Copy the templates into `claudeai/`, fill them in, `chmod +x` all but
 
 Add `.cache/` to `.gitignore`.
 
-## 4. Docker, Kubernetes and CI suites
+## 4. Docker
 
 Only when the tests need them.
 
 - **dockerd**: start by hand, `setsid dockerd --registry-mirror=https://mirror.gcr.io &`.
   The first start after a container restart can time out on its containerd:
-  retry once, waiting up to 60s each time (`templates/suite.sh`).
+  retry once, waiting up to 60s each time.
 - **Docker Hub 429**: mirror.gcr.io first everywhere. dockerd
-  `--registry-mirror`; buildkitd.toml `[registry."docker.io"] mirrors = ["mirror.gcr.io"]`;
-  k3s `registries.yaml` mirrors `docker.io` to `https://mirror.gcr.io`.
+  `--registry-mirror`; buildkitd.toml `[registry."docker.io"] mirrors = ["mirror.gcr.io"]`.
 - **Session proxy CA**: build containers (`docker build`, buildkitd) do not
   trust `/root/.ccr/ca-bundle.crt`, so pip, Maven etc. inside them fail TLS.
   Mount it into long-lived containers you run:
   `-v /root/.ccr/ca-bundle.crt:/etc/ssl/certs/ca-certificates.crt:ro`. For a
   Dockerfile you can't edit, download the wheels on the host into the local
   package index the build points at.
-- **Kubernetes**: `templates/setup_k3s.sh`, native k3s. k3s in Docker fails
-  (nested runc). It carries three fixes: a containerd drop-in with
-  `restrict_oom_score_adj = true` (the sandbox refuses a negative
-  `oom_score_adj`), `--kubelet-arg=fail-cgroupv1=false` (cgroup v1), and the
-  node IP in `NO_PROXY` (else `kubectl logs/exec` fail with EOF). Keep it
-  opt-in: a chart's NodePorts can clash with local database ports.
-- **A CI suite with its own workflow** (k8s e2e, browser e2e): one
-  `claudeai/<suite>.sh` from `templates/suite.sh` that mirrors the workflow's
-  steps and env, is idempotent, has `stop`, and lists in its header where it
-  differs from CI.
 
 ## 5. Verify
 
@@ -140,4 +127,4 @@ project skill for services that never came up.
 Fill `templates/claudeai-run.SKILL.md` into
 `.claude/skills/claudeai-run/SKILL.md`: one numbered line per service with
 its flag, port, credentials and the tests it serves, the exact test command
-from step 5, and one line per `claudeai/<suite>.sh`.
+from step 5.
