@@ -127,7 +127,8 @@ def counts(f: dict, new_label: str) -> str:
     return f'<span class="n">{new_label if f["new"] else ""}<b class="pa">+{f["add"]}</b> <b class="pd">−{f["del"]}</b></span>'
 
 
-def page(files: list[dict], pr: str, pr_title: str, pr_url: str, key: str, base: str) -> str:
+def page(files: list[dict], pr: str, pr_title: str, pr_url: str, key: str, base: str, ref: str) -> str:
+    blob = pr_url.split("/pull/")[0] + f"/blob/{ref}/"
     body = {f["path"]: rows(f) for f in files}  # fills f["shown"]
     reqs = "".join(f"<option>{r}</option>" for r in sorted(set().union(*(f["shown"] for f in files))))
     items = "".join(
@@ -142,7 +143,8 @@ def page(files: list[dict], pr: str, pr_title: str, pr_url: str, key: str, base:
         f"{counts(f, 'new file · ')}"
         f"{vw(f)}</span></h2>"
         f'<div class="scroll"><table class="diff">{body[f["path"]]}</table></div>'
-        f'<div class="ft"><a class="top" href="#files">Back to the file list</a>{vw(f)}</div></section>'
+        f'<div class="ft"><span><a class="top" href="#files">Back to the file list</a> · '
+        f'<a class="top" href="{html.escape(blob + f["path"])}" target="_blank" rel="noopener">github</a></span>{vw(f)}</div></section>'
         for f in files
     )
     return string.Template(TEMPLATE.read_text(encoding="utf-8")).substitute(
@@ -170,7 +172,9 @@ def main() -> None:
     key = f"pr{a.pr}-md-viewed"
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(page(files, a.pr, a.pr_title, a.pr_url, key, a.base), encoding="utf-8")
+    # a detached HEAD has no branch: link the commit instead
+    ref = git("branch", "--show-current").strip() or git("rev-parse", "HEAD").strip()
+    out.write_text(page(files, a.pr, a.pr_title, a.pr_url, key, a.base, ref), encoding="utf-8")
     print(f"{out}: {len(files)} files")
 
 
