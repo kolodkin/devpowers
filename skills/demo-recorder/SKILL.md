@@ -48,8 +48,7 @@ Files:
    `ffmpeg -i out.mp4 -vf "fps=1/4,scale=640:-1,tile=4x4" -frames:v 1 sheet.png`.
    Fix wrong clicks, missing captions, stray terminal warnings and blank or loading
    frames, then re-record.
-6. **Deliver** the MP4 (and GIF if asked), and say which terminal scenes used
-   scripted output.
+6. **Deliver** the MP4 (and GIF if asked), and say which parts were scripted.
 
 ## Shaping common kinds of demo
 
@@ -64,12 +63,9 @@ Files:
   attached to the PR.
 - **CLI walkthrough** — terminal scenes only; use `comment:` lines as narration and
   `clear` between topics.
-
-- **App + another tool** (a terminal, an AI agent) — when the app keeps state in the tab
-  (a live connection, sessionStorage, unsaved edits), make the other tool's scenes
-  `overlay: true` so the page is never reloaded. Make the app's own changes real (its API
-  or endpoints, e.g. curl from a browser `run:` with a `capture:`d id), never faked in the
-  page, and say which parts are scripted (usually the other tool's replies).
+- **App + another tool** (a terminal, an AI agent) — make the other tool's scenes
+  `overlay: true`. Script the other tool's side, but make the app's own changes real (its
+  API, e.g. curl from a browser `run:` with a `capture:`d id), never faked in the page.
 
 ## Pacing
 
@@ -140,8 +136,8 @@ alert/confirm/prompt, which the video cannot show — caption it) ·
 `capture: {as: NAME, selector?, attr?, eval?, clipboard?: true}` (stores a value read now:
 the element's `attr`, else its value or text; an `eval` result; or the clipboard text).
 Reach into an iframe with `iframe.sel >> internal:control=enter-frame >> inner.sel`.
-Scene options: `url`, `wait_until` (also used by `goto:` steps), `hold` (seconds to linger at the end, default 1).
-A scene without `url` continues on the current page.
+Scene options: `url` (none: continue on the current page), `wait_until` (also used by
+`goto:` steps), `hold` (seconds to linger at the end, default 1).
 
 Terminal steps: `run: cmd` (options: `output`, `max_lines`, `line_delay`, `stderr`,
 `timeout`, `delay` per typed char) · `type_only: cmd` · `paste: text` / `paste: clipboard`
@@ -149,14 +145,15 @@ Terminal steps: `run: cmd` (options: `output`, `max_lines`, `line_delay`, `stder
 scripted `output`) · `comment: text` · `clear` · `caption` · `hide_caption` · `wait`.
 Scene options: `window_title`, `cwd`, `env`, `prompt`, `font_size`, `theme`, `cols`, `overlay`.
 
-`overlay: true` (terminal and title scenes) draws the window or card as a full-screen layer
-over the current page and removes it at the end, so the next browser scene continues on the
-same live page. Without it the scene replaces the page, losing the tab's state.
+`overlay: true` (terminal and title scenes) draws the scene over the current page and removes
+it at the end, so the next browser scene continues on the same live page. Without it the
+scene replaces the page, and state held by the tab (a live connection, sessionStorage,
+unsaved edits) is lost.
 
-`$NAME` / `${NAME}` is expanded from `capture:` values and the environment in browser `url`,
-`goto:` and `run:`, and from `capture:` values only in terminal `run:`, `type_only:` and
-`paste:`: those are typed on screen, so an environment `$VAR` stays as written (the shell
-expands it) and a secret never shows. Captures come from the page, so quote them in commands.
+`$NAME` / `${NAME}` expands from `capture:` values and the environment in browser `url`,
+`goto:` and `run:`; in terminal `run:`, `type_only:` and `paste:` (typed on screen) from
+captures only, so a secret in the environment never shows. Captures come from the page:
+quote them in commands.
 
 ## Terminal mock
 
@@ -168,15 +165,15 @@ Output comes from one of two places:
   colors kept). Keep these quick and read-only: `--help`, `ls`, `git log --oneline -5`.
 - **Scripted** — add `output: |` with the lines to show; nothing is executed. Use it for
   commands that never exit, take long, change state or can't run here. Copy the lines
-  from a real run, and tell the user which scenes used it.
+  from a real run.
 
 ## Notes
 
 - Clicks move a visible red cursor dot to the target; captions sit bottom-centre, above every
   layer the recorder adds and just under the cursor dot.
 - The context is granted `clipboard-read` and `clipboard-write`.
-- No sound in a delivered video? Some in-app previews play muted. Check the track with
-  `ffmpeg -i out.mp4 -af volumedetect -f null -` (mean_volume around -91 dB is silence), and
-  send a short MP3 of the music alone, `ffmpeg -i out.mp4 -vn -t 15 music.mp3`, to tell a
-  silent file from a muted player.
+- No sound reported? Some in-app previews play muted. Check the track with
+  `ffmpeg -i out.mp4 -af volumedetect -f null -` (mean_volume near -91 dB is silence), and
+  send the music alone (`ffmpeg -i out.mp4 -vn -t 15 music.mp3`) to tell a silent file
+  from a muted player.
 - 1280×720 is a good default; use `[1920, 1080]` for crisper full-screen playback.
