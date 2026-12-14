@@ -94,7 +94,7 @@ function paint(){
 }
 for(const b of boxes)b.addEventListener('change',()=>{
   if(b.checked)seen[b.dataset.f]=b.dataset.h;else delete seen[b.dataset.f];save();paint();
-  if(b.checked){let next=document.getElementById(b.dataset.f).nextElementSibling;while(next&&next.hidden)next=next.nextElementSibling;if(next&&next.tagName==='SECTION')next.scrollIntoView({block:'start'})}
+  if(b.checked)document.getElementById(b.dataset.f).scrollIntoView({block:'start'});
 });
 paint();
 // The bar wraps on narrow screens: file headers stick just below it.
