@@ -2,7 +2,7 @@
 // Record a short demo video from a scenario (YAML or JSON) using Playwright.
 //
 //   node record_demo.js scenario.yaml -o demo.mp4 [--music track.mp3 | --no-music]
-//                       [--volume 0.35] [--speed 1.3] [--gif]
+//                       [--volume 0.35] [--speed 1.3] [--gif] [--voice af_heart]
 //
 // SKILL.md lists every scene and step type.
 const fs = require('fs');
@@ -79,7 +79,19 @@ function parseStep(step, bare) {
 
 class Recorder {
   constructor(page, speed) {
-    Object.assign(this, { page, speed, waitUntil: 'networkidle', vars: {} });
+    Object.assign(this, { page, speed, waitUntil: 'networkidle', vars: {}, t0: Date.now(), said: [], sayEnd: 0 });
+  }
+
+  // Narration line, spoken from now. Lines never overlap: the next one (and the end of the
+  // video) first waits out this one's estimated length, at ~2.7 words a second plus kokoro_tts.py's lead and tail.
+  async say(text) {
+    await this.sayDone();
+    this.said.push({ start: (Date.now() - this.t0) / 1000, text: String(text) });
+    this.sayEnd = Date.now() + (String(text).split(/\s+/).length / 2.7 + 0.8) * 1000;
+  }
+
+  sayDone() {
+    return this.page.waitForTimeout(Math.max(0, this.sayEnd - Date.now()));
   }
 
   // $NAME / ${NAME} from `capture:` values, then (env = true) from the environment
@@ -140,6 +152,7 @@ class Recorder {
   async commonStep(kind, arg) {
     if (kind === 'caption') await this.caption(arg);
     else if (kind === 'hide_caption') await this.caption('');
+    else if (kind === 'say') await this.say(arg);
     else if (kind === 'wait') await this.sleep(Number(arg));
     else return false;
     return true;
@@ -288,17 +301,20 @@ class Recorder {
 
   async titleCard(scene) {
     await this.showLayer(scene, titleHtml(scene));
+    if (scene.say) await this.say(scene.say);
     await this.sleep(scene.duration ?? 2.5);
+    if (scene.say) await this.sayDone(); // the card stays up for its own line
   }
 }
 
 function parseArgs(argv) {
-  const a = { output: 'demo.mp4', music: 'auto', volume: 0.35, speed: 1, gif: false, noMusic: false };
+  const a = { output: 'demo.mp4', music: 'auto', speed: 1, gif: false, noMusic: false };
   for (let i = 0; i < argv.length; i++) {
     const v = argv[i];
     if (v === '-o' || v === '--output') a.output = argv[++i];
     else if (v === '--music') a.music = argv[++i];
     else if (v === '--volume') a.volume = Number(argv[++i]);
+    else if (v === '--voice') a.voice = argv[++i];
     else if (v === '--speed') a.speed = Number(argv[++i]);
     else if (v === '--gif') a.gif = true;
     else if (v === '--no-music') a.noMusic = true;
@@ -336,7 +352,7 @@ async function main() {
   if (!page) throw failure;
   const rec = new Recorder(page, args.speed);
   await page.setContent("<body style='margin:0;background:#141824'></body>");
-  if (sc.title) await rec.titleCard({ title: sc.title, subtitle: sc.subtitle, duration: sc.title_duration });
+  if (sc.title) await rec.titleCard({ title: sc.title, subtitle: sc.subtitle, duration: sc.title_duration, say: sc.say });
   for (const [i, scene] of (sc.scenes || []).entries()) {
     const kind = scene.type || 'browser';
     console.log(`scene ${i + 1}: ${kind} ${scene.url || scene.title || ''}`);
@@ -362,29 +378,52 @@ async function main() {
     }
     if (scene.overlay) await rec.hideLayer(); // the next browser scene continues on the same live page
   }
-  if (sc.outro) await rec.titleCard({ title: sc.outro, subtitle: sc.outro_subtitle });
+  if (sc.outro) await rec.titleCard({ title: sc.outro, subtitle: sc.outro_subtitle, say: sc.outro_say });
+  await rec.sayDone();
+  const wall = (Date.now() - rec.t0) / 1000;
   const video = page.video();
   await ctx.close();
   await browser.close();
 
   const raw = path.join(work, 'raw.mp4');
-  ffmpeg('-i', await video.path(), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
+  // the recording can stop at the last screen change: hold the last frame up to the time recording really ended
+  ffmpeg('-i', await video.path(), '-vf', `tpad=stop_mode=clone:stop_duration=${wall.toFixed(2)}`, '-t', wall.toFixed(2), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
     '-r', '30', raw);
   const dur = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', raw],
     { encoding: 'utf8' }));
   fs.mkdirSync(path.dirname(path.resolve(args.output)), { recursive: true });
-  if (args.noMusic) {
-    fs.copyFileSync(raw, args.output);
-  } else {
+  // audio inputs after the video: the narration (if any `say:`), then the music
+  const inputs = [];
+  const chains = [];
+  if (rec.said.length) {
+    const lines = rec.said.map((s, i) => ({ scene: s.text.slice(0, 24), start: +s.start.toFixed(2),
+      dur: +((rec.said[i + 1]?.start ?? dur) - s.start).toFixed(2), text: s.text }));
+    const script = path.join(work, 'narration.json');
+    fs.writeFileSync(script, JSON.stringify(lines));
+    execFileSync(path.join(__dirname, 'kokoro_tts.sh'), [args.voice ?? sc.voice ?? 'af_heart', script,
+      path.join(work, 'voice.wav')], { stdio: 'inherit' });
+    inputs.push('-i', path.join(work, 'voice.wav'));
+    chains.push('[1:a]anull[v]');
+  }
+  if (!args.noMusic) {
     let music = args.music;
     if (music === 'auto') {
       music = path.join(work, 'music.wav');
       makeMusic({ duration: dur + 1, output: music });
     }
     const fade = Math.min(2, dur / 4);
-    const af = `volume=${args.volume},afade=t=in:st=0:d=1,afade=t=out:st=${Math.max(dur - fade, 0).toFixed(2)}:d=${fade.toFixed(2)}`;
-    ffmpeg('-i', raw, '-stream_loop', '-1', '-i', music, '-filter:a', af, '-map', '0:v', '-map', '1:a', '-c:v', 'copy',
-      '-c:a', 'aac', '-b:a', '160k', '-t', dur.toFixed(2), '-movflags', '+faststart', args.output);
+    // quieter under a voice
+    chains.push(`[${chains.length + 1}:a]volume=${args.volume ?? (chains.length ? 0.12 : 0.35)},afade=t=in:st=0:d=1,` +
+      `afade=t=out:st=${Math.max(dur - fade, 0).toFixed(2)}:d=${fade.toFixed(2)}[m]`);
+    inputs.push('-stream_loop', '-1', '-i', music);
+  }
+  if (!chains.length) {
+    fs.copyFileSync(raw, args.output);
+  } else {
+    const mix = chains.length === 2 ? ';[v][m]amix=inputs=2:duration=first:normalize=0[a]' : '';
+    ffmpeg('-i', raw, ...inputs, '-filter_complex', chains.join(';') + mix, '-map', '0:v',
+      '-map', mix ? '[a]' : chains[0].slice(-3), '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-t', dur.toFixed(2),
+      '-movflags', '+faststart', args.output);
   }
   if (args.gif) {
     const gif = args.output.replace(/\.[^.]+$/, '') + '.gif';

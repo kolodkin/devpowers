@@ -1,6 +1,6 @@
 ---
 name: demo-recorder
-description: Record short demo videos (MP4, optional GIF) of anything that runs in a browser or a terminal — tool tours, startup guides, PR/feature demos, CLI walkthroughs — using Playwright, with captions, a visible cursor, title cards, a mock terminal and background music. No voiceover.
+description: Record short demo videos (MP4, optional GIF) of anything that runs in a browser or a terminal — tool tours, startup guides, PR/feature demos, CLI walkthroughs — using Playwright, with captions, a visible cursor, title cards, a mock terminal, background music and an optional voice-over (local Kokoro text-to-speech).
 ---
 
 # Demo recorder
@@ -18,6 +18,7 @@ Files:
   YAML scenario `yaml` or `js-yaml` (a `.json` scenario needs neither). Run it from the
   project root: it takes the modules the project has installed.
 - `scripts/make_music.js` — the generated pad behind `--music auto`.
+- `scripts/kokoro_tts.sh`, `kokoro_tts.py`, `kokoro_setup.sh` — the voice behind `say:` (see Voice-over).
 - `assets/xterm.js`, `assets/xterm.css` — xterm.js 5.5, inlined so no network is needed.
 - `examples/live-share/` — `app.js` (a note app whose state lives in the tab) and
   `scenario.yaml`, which uses `overlay`, `paste: clipboard` and `capture` together.
@@ -85,7 +86,7 @@ node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --music track.mp3 --vo
 node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --no-music --gif --speed 1.3
 ```
 
-`--speed` > 1 shortens waits and typing; `--gif` also writes a 960-px GIF.
+`--voice am_michael` picks the narrator for `say:` lines. `--speed` > 1 shortens waits and typing; `--gif` also writes a 960-px GIF.
 A supplied music track is looped and trimmed to the video length.
 Generated music: `node scripts/make_music.js -d 45 --mood calm|bright --bpm 92 -o m.wav`.
 
@@ -131,7 +132,7 @@ Browser steps (each may add `pause: <seconds>`, default 0.6):
 `type: {selector, text, delay?, clear?}` · `press: Enter` · `select: {selector, value}` ·
 `scroll: pixels` · `wait: seconds` · `wait_for: selector` · `highlight: selector` · `eval: js` ·
 `run: cmd` (a real shell command while the page is on screen, e.g. an API call the page reacts
-to; fails the recording on a non-zero exit) · `dialog: text` (answers the next native
+to; fails the recording on a non-zero exit) · `say: text` (see Voice-over) · `dialog: text` (answers the next native
 alert/confirm/prompt, which the video cannot show — caption it) ·
 `capture: {as: NAME, selector?, attr?, eval?, clipboard?: true}` (stores a value read now:
 the element's `attr`, else its value or text; an `eval` result; or the clipboard text).
@@ -142,7 +143,7 @@ Scene options: `url` (none: continue on the current page), `wait_until` (also us
 Terminal steps: `run: cmd` (options: `output`, `max_lines`, `line_delay`, `stderr`,
 `timeout`, `delay` per typed char) · `type_only: cmd` · `paste: text` / `paste: clipboard`
 (the whole text, or what the page copied, at the prompt at once; never executed, optional
-scripted `output`) · `comment: text` · `clear` · `caption` · `hide_caption` · `wait`.
+scripted `output`) · `comment: text` · `clear` · `caption` · `hide_caption` · `say` · `wait`.
 Scene options: `window_title`, `cwd`, `env`, `prompt`, `font_size`, `theme`, `cols`, `overlay`.
 
 `overlay: true` (terminal and title scenes) draws the scene over the current page and removes
@@ -154,6 +155,21 @@ unsaved edits) is lost.
 `goto:` and `run:`; in terminal `run:`, `type_only:` and `paste:` (typed on screen) from
 captures only, so a secret in the environment never shows. Captures come from the page:
 quote them in commands.
+
+## Voice-over
+
+`say: text` (any scene's step; `say:` on a title scene; top-level `say:` and `outro_say:` for
+the opening and outro cards) speaks a line from that moment, with Kokoro, on this machine.
+
+- Lines never overlap: the next `say`, the end of a title card and the end of the video wait
+  for the line in progress. Other steps carry on while it is spoken.
+- The first use runs `scripts/kokoro_setup.sh` (about a minute; downloads the model): it
+  needs `uv`, and on macOS Homebrew, and keeps its env in `~/.kokoro-tts`.
+- Voices: `af_heart` (default), `am_michael` (US male), `bm_george` (UK male), from `--voice`
+  or a top-level `voice:`. Music drops to volume 0.12 under a voice unless `--volume` is given.
+- The recorder prints one row per line; on `TOO LONG` cut words or add a `wait` after the line.
+- Write for the ear: spell out what would be misread ("M P 4", "dev powers").
+- One line alone: `scripts/kokoro_tts.sh am_michael sample.wav "Hello there"`.
 
 ## Terminal mock
 
