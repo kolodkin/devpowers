@@ -34,8 +34,7 @@ branch, base and arguments, same bytes.
    `--base` defaults to `origin/main`; pass `--base origin/BRANCH` for
    another default branch, and `--docs-root DIR` when the docs root is not
    `docs` (a requirement ID is the page's path under it).
-   Code files get syntax colours when Pygments is installed
-   (`pip install pygments`); without it they stay plain.
+   With Pygments installed, code files get syntax colours.
 
 3. Publish it with the claude-artifacts `publish_files` tool, the file
    `.vmodel-diff/index.html` served as `index.html`:
