@@ -62,13 +62,31 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
 
+def colors(path: str, text: str) -> list[str]:
+    """Each line of `text` as syntax-coloured HTML; empty without Pygments or a lexer for `path`.
+
+    >>> colors("notes.unknown-ext", "x")
+    []
+    """
+    try:
+        from pygments import highlight
+        from pygments.formatters import HtmlFormatter
+        from pygments.lexers import get_lexer_for_filename
+
+        lexer = get_lexer_for_filename(path, stripnl=False)  # stripnl would shift the line numbers
+    except (ImportError, ValueError):
+        return []
+    # the prefix keeps Pygments' short classes (n, a, d, h) off the page's own
+    return highlight(text, lexer, HtmlFormatter(nowrap=True, classprefix="t-")).split("\n")
+
+
 def parse(diff: str) -> list[dict]:
     """Per file: path, whether it is new, its hunk lines, and +/- counts."""
     files: list[dict] = []
     cur: dict | None = None
     for line in diff.splitlines():
         if line.startswith("diff --git"):
-            cur = {"path": line.split(" b/", 1)[1], "new": False, "lines": [], "add": 0, "del": 0, "marks": {}, "shown": set()}
+            cur = {"path": line.split(" b/", 1)[1], "new": False, "lines": [], "add": 0, "del": 0, "marks": {}, "shown": set(), "hl": [], "old": []}
             files.append(cur)
         elif cur is None:
             continue
@@ -105,7 +123,8 @@ def rows(f: dict) -> str:
         elif line.startswith("\\"):
             continue
         else:
-            text = html.escape(line[1:]) or "&nbsp;"
+            hl, n = (f["old"], old) if line.startswith("-") else (f["hl"], new)
+            text = (hl[n - 1] if n <= len(hl) else html.escape(line[1:])) or "&nbsp;"
             if line.startswith("+"):
                 out.append(row(' class="a"', f"n{new}", "", new, text, f"added line {new}"))
                 new += 1
@@ -163,12 +182,18 @@ def main() -> None:
     ap.add_argument("--out", default=".vmodel-diff/index.html")
     a = ap.parse_args()
     files = []
+    fork = git("merge-base", a.base, "HEAD").strip()
     for f in parse(git("diff", f"{a.base}...HEAD")):
         # shortcut: a deleted file has no HEAD text, so it lands in Non-req; read the base side if that matters
         head = subprocess.run(["git", "show", f"HEAD:{f['path']}"], capture_output=True, text=True).stdout
         f["marks"] = marks(f["path"], head, a.docs_root)
         if f["path"].endswith(".md") or f["marks"] or TEST_PATH.search(f["path"]):
             files.append(f)
+            if not f["path"].endswith(".md"):
+                f["hl"] = colors(f["path"], head)
+                # shortcut: a renamed file has no base text at its new path, so its removed lines stay plain
+                old = subprocess.run(["git", "show", f"{fork}:{f['path']}"], capture_output=True, text=True).stdout
+                f["old"] = colors(f["path"], old)
     key = f"pr{a.pr}-md-viewed"
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)

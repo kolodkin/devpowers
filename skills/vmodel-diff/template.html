@@ -44,6 +44,9 @@ table.diff{border-collapse:collapse;width:100%;font:var(--fs,13px)/1.5 "JetBrain
 .diff tr.a td:last-child{background-color:var(--addbg)}.diff tr.d td:last-child{background-color:var(--delbg)}
 .diff tr.a td:nth-child(2){color:var(--grn)}.diff tr.d td:first-child{color:var(--red)}
 .diff tr.h td{background:var(--hbg);color:var(--mute);padding:4px 10px;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
+/* syntax colours: Pygments token classes, prefixed t- */
+.diff [class^=t-k],.diff .t-ow{color:light-dark(#7a3fd0,#c9a0ff)}.diff [class^=t-s]{color:light-dark(#0a5ea8,#7cc4ff)}.diff [class^=t-c]{color:var(--mute);font-style:italic}
+.diff [class^=t-m],.diff .t-nb,.diff .t-bp{color:light-dark(#9a5b00,#f0b45a)}.diff .t-nf,.diff .t-nc,.diff .t-nd{color:light-dark(#0f6f7a,#5fd3e0)}
 .ft{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px}
 .top{color:var(--mute);font-size:14px}
 .hr{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
