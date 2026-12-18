@@ -31,11 +31,10 @@ branch, base and arguments, same bytes.
      --pr NUMBER --pr-title "TITLE" --pr-url URL --out .vmodel-diff/index.html
    ```
 
-   Without `uv`, run `python3 vmodel_diff.py ...` with the same arguments:
-   the page then has syntax colours only if Pygments is installed.
-   With no open PR, leave out `--pr` and `--pr-title` and pass
-   `--pr-url https://github.com/OWNER/REPO/compare/BASE...BRANCH`: the page is
-   titled by the branch.
+   - No `uv`: `python3 vmodel_diff.py ...`, same arguments; syntax colours
+     then need Pygments installed.
+   - No open PR: drop `--pr` and `--pr-title`, and pass
+     `--pr-url https://github.com/OWNER/REPO/compare/BASE...BRANCH`.
 
    `--base` defaults to `origin/main`; pass `--base origin/BRANCH` for
    another default branch, and `--docs-root DIR` when the docs root is not

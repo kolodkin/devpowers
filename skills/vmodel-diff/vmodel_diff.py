@@ -5,8 +5,6 @@ See SKILL.md beside this file — "How the page behaves".
     python3 vmodel_diff.py --pr 177 --pr-title "..." \\
         --pr-url https://github.com/OWNER/REPO/pull/177 --out .vmodel-diff/index.html
 
-Without a PR, pass only `--pr-url https://github.com/OWNER/REPO/compare/BASE...BRANCH`.
-
 Fills `template.html` (page shell, CSS, JS) via `string.Template`.
 """
 
