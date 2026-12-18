@@ -27,18 +27,23 @@ branch, base and arguments, same bytes.
    `.git/info/exclude` if it is not there, and never commit it.
 
    ```bash
-   python3 vmodel_diff.py \
+   uv run --no-project --with pygments python vmodel_diff.py \
      --pr NUMBER --pr-title "TITLE" --pr-url URL --out .vmodel-diff/index.html
    ```
+
+   Without `uv`, run `python3 vmodel_diff.py ...` with the same arguments:
+   the page then has syntax colours only if Pygments is installed.
+   With no open PR, leave out `--pr` and `--pr-title` and pass
+   `--pr-url https://github.com/OWNER/REPO/compare/BASE...BRANCH`: the page is
+   titled by the branch.
 
    `--base` defaults to `origin/main`; pass `--base origin/BRANCH` for
    another default branch, and `--docs-root DIR` when the docs root is not
    `docs` (a requirement ID is the page's path under it).
-   With Pygments installed, code files get syntax colours.
 
 3. Publish it with the claude-artifacts `publish_files` tool, the file
    `.vmodel-diff/index.html` served as `index.html`:
-   - first time: title `PR NUMBER vmodel diff`, icon `document`; then
+   - first time: title `PR NUMBER vmodel diff` (`BRANCH vmodel diff` with no PR), icon `document`; then
      `declare_capabilities` with
      `{"comments": {"composer_only": true, "customAnchors": true}}`, which
      turns on per-line comments;
@@ -82,7 +87,7 @@ the publishing session wakes with the artifact and the thread.
 - File list (`docs/requirements`, `user_guide`, `architecture`, `designs`,
   then the rest), then one section per file with old and new line numbers.
 - **Viewed** (at the top and bottom of each file) collapses it, ticks it in the list and keeps it at the top of the page.
-  Ticks live in the viewer's browser (`localStorage`, one key per PR). A tick
+  Ticks live in the viewer's browser (`localStorage`, one key per PR, or per branch with no PR). A tick
   is tied to that file's diff, so a new commit clears only the files it
   changed.
 - Each file's footer links to it on GitHub at the current branch (the commit

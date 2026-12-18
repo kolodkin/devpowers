@@ -5,6 +5,8 @@ See SKILL.md beside this file — "How the page behaves".
     python3 vmodel_diff.py --pr 177 --pr-title "..." \\
         --pr-url https://github.com/OWNER/REPO/pull/177 --out .vmodel-diff/index.html
 
+Without a PR, pass only `--pr-url https://github.com/OWNER/REPO/compare/BASE...BRANCH`.
+
 Fills `template.html` (page shell, CSS, JS) via `string.Template`.
 """
 
@@ -80,8 +82,25 @@ def colors(path: str, text: str) -> list[str]:
     return highlight(text, lexer, HtmlFormatter(nowrap=True, classprefix="t-")).split("\n")
 
 
+HEADERS = (
+    "index ", "--- ", "+++ ", "old mode", "new mode", "deleted file",
+    "similarity index", "dissimilarity index", "rename from", "rename to", "copy from", "copy to",
+)
+
+
 def parse(diff: str) -> list[dict]:
-    """Per file: path, whether it is new, its hunk lines, and +/- counts."""
+    r"""Per file: path, whether it is new, its hunk lines, and +/- counts.
+
+    A rename's header lines are not hunk lines:
+
+    >>> f = parse("diff --git a/docs/a.md b/docs/sub/a.md\nsimilarity index 58%\nrename from docs/a.md\n"
+    ...     "rename to docs/sub/a.md\nindex 1111111..2222222 100644\n--- a/docs/a.md\n+++ b/docs/sub/a.md\n"
+    ...     "@@ -1 +1 @@\n-old\n+new\n")[0]
+    >>> f["lines"][0]
+    '@@ -1 +1 @@'
+    >>> "rename from" in rows(f)
+    False
+    """
     files: list[dict] = []
     cur: dict | None = None
     for line in diff.splitlines():
@@ -92,7 +111,7 @@ def parse(diff: str) -> list[dict]:
             continue
         elif line.startswith("new file"):
             cur["new"] = True
-        elif not line.startswith(("index ", "--- ", "+++ ", "old mode", "new mode", "deleted file")):
+        elif not line.startswith(HEADERS):
             cur["lines"].append(line)
             cur["add"] += line.startswith("+")
             cur["del"] += line.startswith("-")
@@ -124,7 +143,7 @@ def rows(f: dict) -> str:
             continue
         else:
             hl, n = (f["old"], old) if line.startswith("-") else (f["hl"], new)
-            text = (hl[n - 1] if n <= len(hl) else html.escape(line[1:])) or "&nbsp;"
+            text = (hl[n - 1] if 0 < n <= len(hl) else html.escape(line[1:])) or "&nbsp;"
             if line.startswith("+"):
                 out.append(row(' class="a"', f"n{new}", "", new, text, f"added line {new}"))
                 new += 1
@@ -146,8 +165,8 @@ def counts(f: dict, new_label: str) -> str:
     return f'<span class="n">{new_label if f["new"] else ""}<b class="pa">+{f["add"]}</b> <b class="pd">−{f["del"]}</b></span>'
 
 
-def page(files: list[dict], pr: str, pr_title: str, pr_url: str, key: str, base: str, ref: str) -> str:
-    blob = pr_url.split("/pull/")[0] + f"/blob/{ref}/"
+def page(files: list[dict], label: str, title: str, url: str, key: str, base: str, ref: str) -> str:
+    blob = re.split("/(?:pull|compare)/", url)[0] + f"/blob/{ref}/"
     body = {f["path"]: rows(f) for f in files}  # fills f["shown"]
     reqs = "".join(f"<option>{r}</option>" for r in sorted(set().union(*(f["shown"] for f in files))))
     items = "".join(
@@ -167,16 +186,16 @@ def page(files: list[dict], pr: str, pr_title: str, pr_url: str, key: str, base:
         for f in files
     )
     return string.Template(TEMPLATE.read_text(encoding="utf-8")).substitute(
-        pr=html.escape(pr), pr_title=html.escape(pr_title), pr_url=html.escape(pr_url), base=html.escape(base),
+        pr=html.escape(label), pr_title=html.escape(title), pr_url=html.escape(url), base=html.escape(base),
         reqs=reqs, items=items, sections=sections, key=repr(key),
     )
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Write an HTML page of a branch's doc and test changes.")
-    ap.add_argument("--pr", required=True, help="PR number, for the title and the Viewed key")
-    ap.add_argument("--pr-title", required=True)
-    ap.add_argument("--pr-url", required=True)
+    ap.add_argument("--pr", help="PR number, for the title and the Viewed key; the branch name without one")
+    ap.add_argument("--pr-title", help="defaults to the branch name")
+    ap.add_argument("--pr-url", required=True, help="the PR, or without one the branch's /compare/ URL")
     ap.add_argument("--base", default="origin/main", help="compared as BASE...HEAD")
     ap.add_argument("--docs-root", default="docs", help="a requirement ID is the page's path under it")
     ap.add_argument("--out", default=".vmodel-diff/index.html")
@@ -194,12 +213,12 @@ def main() -> None:
                 # shortcut: a renamed file has no base text at its new path, so its removed lines stay plain
                 old = subprocess.run(["git", "show", f"{fork}:{f['path']}"], capture_output=True, text=True).stdout
                 f["old"] = colors(f["path"], old)
-    key = f"pr{a.pr}-md-viewed"
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     # a detached HEAD has no branch: link the commit instead
     ref = git("branch", "--show-current").strip() or git("rev-parse", "HEAD").strip()
-    out.write_text(page(files, a.pr, a.pr_title, a.pr_url, key, a.base, ref), encoding="utf-8")
+    label, key = (f"PR {a.pr}", f"pr{a.pr}") if a.pr else (ref, ref)
+    out.write_text(page(files, label, a.pr_title or ref, a.pr_url, f"{key}-md-viewed", a.base, ref), encoding="utf-8")
     print(f"{out}: {len(files)} files")
 
 
