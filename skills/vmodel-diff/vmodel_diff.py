@@ -81,7 +81,11 @@ def colors(path: str, text: str) -> list[str]:
 
 
 def parse(diff: str) -> list[dict]:
-    """Per file: path, whether it is new, its hunk lines, and +/- counts."""
+    """Per file: path, whether it is new, its hunk lines, and +/- counts.
+
+    >>> parse("diff --git a/x.md b/y.md\\nsimilarity index 90%\\nrename from x.md\\nrename to y.md\\n@@ -1 +1 @@\\n-a\\n+b")[0]["lines"]
+    ['@@ -1 +1 @@', '-a', '+b']
+    """
     files: list[dict] = []
     cur: dict | None = None
     for line in diff.splitlines():
@@ -92,7 +96,7 @@ def parse(diff: str) -> list[dict]:
             continue
         elif line.startswith("new file"):
             cur["new"] = True
-        elif not line.startswith(("index ", "--- ", "+++ ", "old mode", "new mode", "deleted file")):
+        elif not line.startswith(("index ", "--- ", "+++ ", "old mode", "new mode", "deleted file", "similarity index", "rename from", "rename to")):
             cur["lines"].append(line)
             cur["add"] += line.startswith("+")
             cur["del"] += line.startswith("-")
@@ -124,7 +128,7 @@ def rows(f: dict) -> str:
             continue
         else:
             hl, n = (f["old"], old) if line.startswith("-") else (f["hl"], new)
-            text = (hl[n - 1] if n <= len(hl) else html.escape(line[1:])) or "&nbsp;"
+            text = (hl[n - 1] if 0 < n <= len(hl) else html.escape(line[1:])) or "&nbsp;"
             if line.startswith("+"):
                 out.append(row(' class="a"', f"n{new}", "", new, text, f"added line {new}"))
                 new += 1
