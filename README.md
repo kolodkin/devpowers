@@ -9,7 +9,7 @@ A Claude Code plugin bundling developer productivity skills.
 /plugin install devpowers@devpowers
 ```
 
-The GitHub skills need `GH_TOKEN` set (`action-run`/`action-check` only when the `gh` CLI has no access).
+The GitHub skills need `GH_TOKEN` set (`action-run`/`action-check`/`check-pr` only when the `gh` CLI has no access).
 
 ## Skills
 
@@ -23,10 +23,10 @@ The GitHub skills need `GH_TOKEN` set (`action-run`/`action-check` only when the
   - MCP: `github` with actions toolset (bundled with this plugin) — fallback when `gh` has no access
   - Env: `GH_TOKEN` (long-lived PAT) — only needed for the MCP fallback
   - Token: classic PAT `repo` (private repos), fine-grained `Actions: read`
-- **check-pr** — After a push, find the PR for the current branch, watch CI checks through to completion (Monitor poll), surface unresolved review comments, and fetch failed-job logs via the GitHub MCP server's actions toolset (`get_job_logs`).
-  - MCP: `github` with actions toolset (bundled with this plugin; requires `GH_TOKEN`)
-  - CLI: `git`, `curl` (curl only for the CI-watch Monitor poll)
-  - Env: `GH_TOKEN` (long-lived PAT, used by both the MCP server and the Monitor poll)
+- **check-pr** — After a push, find the PR for the current branch, watch CI checks through to completion (Monitor poll), surface unresolved review comments, and fetch failed-job logs — through the `gh` CLI (GitHub MCP as fallback).
+  - CLI: `git`, `gh` (tried first, `gh api` only); `curl` only for the Monitor poll on the MCP fallback
+  - MCP: `github` with actions toolset (bundled with this plugin) — fallback when `gh` has no access
+  - Env: `GH_TOKEN` (long-lived PAT) — only needed for the MCP fallback
   - Token: classic PAT `repo`, fine-grained `Pull requests: read/write`, `Actions: read`
 - **jira-setup** — Ensure the `mcp-atlassian` MCP server is registered and resolve Jira defaults (URL, auth, project, board) so `jira-ticket` can run. Idempotent — re-runs only prompt for missing pieces.
   - MCP: `mcp-atlassian` (registered on demand by this skill; not bundled)
