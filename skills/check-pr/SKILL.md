@@ -66,11 +66,15 @@ gh api graphql -f query='query { repository(owner:"<owner>", name:"<repo>") { pu
   reviewThreads(first:100) { nodes { isResolved isOutdated path line comments(first:50) { nodes { databaseId body } } } } } } }'
 ```
 
-If GraphQL is refused (Claude Code cloud sessions), use the session's REST route instead — `gh api "repos/<owner>/<repo>/pulls/<pr>/ccr/review_threads"` — and derive the review decision from `gh api "repos/<owner>/<repo>/pulls/<pr>/reviews"` (each reviewer's latest `state`).
+If GraphQL is refused (Claude Code cloud sessions), use the session's REST route instead:
 
-The response contains review threads with `isResolved`, `isOutdated`, `isCollapsed` flags and the comments inside each.
+```bash
+gh api "repos/<owner>/<repo>/pulls/<pr>/ccr/review_threads"
+```
 
-Filter to threads where `isResolved == false && isOutdated == false`. For each:
+Each thread there is `{resolved, outdated, path, line, comment_ids}` — the same flags under shorter names, the first of `comment_ids` is the root comment ID, and the bodies come from `gh api "repos/<owner>/<repo>/pulls/<pr>/comments"` (match on `id`). Derive the review decision from `gh api "repos/<owner>/<repo>/pulls/<pr>/reviews"` (each reviewer's latest `state`).
+
+Filter to threads that are neither resolved nor outdated. For each:
 
 - Show file path, line number, the last comment's body (most recent concern), and the **root comment ID** (the first comment's `databaseId` / `id` in the thread — the Step 5 reply needs it).
 
@@ -145,7 +149,7 @@ done
 **Conventions:**
 - Always prefix the agent's reply body with `[Agent]` so it's distinguishable from human replies.
 - Reply on the root comment (the `replies` endpoint — keeps the thread together) — do not open a new top-level review.
-- Only act on `isResolved == false && isOutdated == false` threads.
+- Only act on threads that are neither resolved nor outdated.
 - Keep replies one-line concise.
 
 After pushing fixes, re-run `/check-pr` to verify the new CI run and pick up any new comments.
