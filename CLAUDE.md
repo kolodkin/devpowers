@@ -22,8 +22,9 @@ output-styles/<name>.md         # output style, listed as devpowers:<name>
 
 ## GitHub auth
 
-- Skills that talk to GitHub (`check-pr`, `action-run`, `action-check`) authenticate through the `gh` CLI's own login or, as the fallback, the `github` MCP server bundled with the plugin in `.mcp.json`. The MCP uses a single long-lived `GH_TOKEN` Personal Access Token — the same token also covers the one remaining REST `curl` escape hatch — the in-progress CI/run `Monitor` polls in all three skills — which exists because a `Monitor` can't call MCP tools mid-loop.
-- All three try the `gh` CLI first (`gh api`) and fall back to the MCP when `gh` has no access to the repo. For `action-run`/`action-check` the fallback needs the MCP **actions** toolset, which the hosted server doesn't enable by default; `.mcp.json` turns it on with the `X-MCP-Toolsets: all` header. Per-skill token scopes (`repo`/`workflow`, `Actions: read`/`write`, `Pull requests`, etc.) are documented in the [README](README.md).
+- Skills that talk to GitHub (`check-pr`, `action-run`, `action-check`, `vmodel-diff`) use the `gh` CLI with its own login (`gh auth login` or `GH_TOKEN`). No GitHub MCP server is bundled.
+- Use `gh api` (REST) only: Claude Code cloud sessions block GraphQL, which breaks porcelain like `gh pr view` and `gh run list`. `check-pr`'s review-thread lookup is the one GraphQL call, with a cloud-session REST route as its fallback.
+- Per-skill token scopes (`repo`/`workflow`, `Actions: read`/`write`, `Pull requests`, etc.) are documented in the [README](README.md).
 
 ## References
 

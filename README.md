@@ -9,24 +9,18 @@ A Claude Code plugin bundling developer productivity skills.
 /plugin install devpowers@devpowers
 ```
 
-The GitHub skills need `GH_TOKEN` set (`action-run`/`action-check`/`check-pr` only when the `gh` CLI has no access).
+The GitHub skills need an authenticated `gh` CLI (`gh auth login`, or `GH_TOKEN` set).
 
 ## Skills
 
-- **action-run** — Trigger and monitor any GitHub Actions `workflow_dispatch` workflow by name through the `gh` CLI (GitHub MCP actions toolset as fallback), gather required inputs, and fix failures automatically.
-  - CLI: `git`, `gh` (tried first, `gh api` only); `curl` only for the Monitor poll on the MCP fallback
-  - MCP: `github` with actions toolset (bundled with this plugin) — fallback when `gh` has no access
-  - Env: `GH_TOKEN` (long-lived PAT) — only needed for the MCP fallback
+- **action-run** — Trigger and monitor any GitHub Actions `workflow_dispatch` workflow by name through the `gh` CLI, gather required inputs, and fix failures automatically.
+  - CLI: `git`, `gh` (authenticated; `gh api` only)
   - Token: classic PAT `repo` + `workflow`, fine-grained `Actions: write`
-- **action-check** — Check the latest GitHub Actions workflow run through the `gh` CLI (GitHub MCP actions toolset as fallback), monitor in-progress runs, and report failures with logs.
-  - CLI: `git`, `gh` (tried first, `gh api` only); `curl` only for the Monitor poll on the MCP fallback
-  - MCP: `github` with actions toolset (bundled with this plugin) — fallback when `gh` has no access
-  - Env: `GH_TOKEN` (long-lived PAT) — only needed for the MCP fallback
+- **action-check** — Check the latest GitHub Actions workflow run through the `gh` CLI, monitor in-progress runs, and report failures with logs.
+  - CLI: `git`, `gh` (authenticated; `gh api` only)
   - Token: classic PAT `repo` (private repos), fine-grained `Actions: read`
-- **check-pr** — After a push, find the PR for the current branch, watch CI checks through to completion (Monitor poll), surface unresolved review comments, and fetch failed-job logs — through the `gh` CLI (GitHub MCP as fallback).
-  - CLI: `git`, `gh` (tried first, `gh api` only); `curl` only for the Monitor poll on the MCP fallback
-  - MCP: `github` with actions toolset (bundled with this plugin) — fallback when `gh` has no access
-  - Env: `GH_TOKEN` (long-lived PAT) — only needed for the MCP fallback
+- **check-pr** — After a push, find the PR for the current branch, watch CI checks through to completion (Monitor poll), surface unresolved review comments, and fetch failed-job logs — through the `gh` CLI.
+  - CLI: `git`, `gh` (authenticated; `gh api` only)
   - Token: classic PAT `repo`, fine-grained `Pull requests: read/write`, `Actions: read`
 - **jira-setup** — Ensure the `mcp-atlassian` MCP server is registered and resolve Jira defaults (URL, auth, project, board) so `jira-ticket` can run. Idempotent — re-runs only prompt for missing pieces.
   - MCP: `mcp-atlassian` (registered on demand by this skill; not bundled)
@@ -47,7 +41,8 @@ The GitHub skills need `GH_TOKEN` set (`action-run`/`action-check`/`check-pr` on
   - CLI: `npx`/`node` or `pytest`/`uv`, plus `playwright` browsers (`playwright install chromium`)
   - CLI: `git`
 - **vmodel-diff** — Build one HTML page of a branch's doc and test changes with three views (every `.md` file; files naming a `req:` requirement, with one requirement highlighted; docs and tests naming none), with a file list, per-file Viewed checkboxes and per-line comments, and publish it as a claude.ai artifact; a comment sent to Claude from the page gets the doc edited and the page republished.
-  - MCP: `github` (bundled; for the PR lookup), `claude-artifacts` (to publish)
+  - MCP: `claude-artifacts` (to publish)
+  - CLI: `gh` (for the PR lookup)
   - CLI: `git`, `python3`
 - **demo-recorder** — Record a short demo video (MP4, optional GIF) of anything that runs in a browser or a terminal from a YAML scenario: Playwright drives and records headless Chromium, terminal scenes play in a mock xterm.js window in the same tab, with captions, a visible cursor, title cards and generated background music. Can mix an app with a terminal or AI agent without reloading the page. Reuses the project's Playwright setup and e2e selectors when it has them.
   - CLI: `node` with `playwright` (plus a Chromium it can launch) and `yaml` or `js-yaml` for YAML scenarios; `ffmpeg`
