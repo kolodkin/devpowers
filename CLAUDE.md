@@ -23,7 +23,7 @@ output-styles/<name>.md         # output style, listed as devpowers:<name>
 ## GitHub auth
 
 - Skills that talk to GitHub (`check-pr`, `action-run`, `action-check`) authenticate through the `github` MCP server, bundled with the plugin in `.mcp.json`. It uses a single long-lived `GH_TOKEN` Personal Access Token — the same token also covers the one remaining REST `curl` escape hatch — the in-progress CI/run `Monitor` polls in all three skills — which exists because a `Monitor` can't call MCP tools mid-loop.
-- `action-run`/`action-check` need the MCP **actions** toolset, which the hosted server doesn't enable by default; `.mcp.json` turns it on with the `X-MCP-Toolsets: all` header. Per-skill token scopes (`repo`/`workflow`, `Actions: read`/`write`, `Pull requests`, etc.) are documented in the [README](README.md).
+- `action-run`/`action-check` try the `gh` CLI first (`gh api`, REST only) and fall back to the MCP when `gh` has no access to the repo. The fallback needs the MCP **actions** toolset, which the hosted server doesn't enable by default; `.mcp.json` turns it on with the `X-MCP-Toolsets: all` header. Per-skill token scopes (`repo`/`workflow`, `Actions: read`/`write`, `Pull requests`, etc.) are documented in the [README](README.md).
 
 ## References
 

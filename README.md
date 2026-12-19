@@ -9,19 +9,19 @@ A Claude Code plugin bundling developer productivity skills.
 /plugin install devpowers@devpowers
 ```
 
-The GitHub skills need `GH_TOKEN` set.
+The GitHub skills need `GH_TOKEN` set (`action-run`/`action-check` only when the `gh` CLI has no access).
 
 ## Skills
 
-- **action-run** — Trigger and monitor any GitHub Actions `workflow_dispatch` workflow by name through the GitHub MCP server's actions toolset, gather required inputs, and fix failures automatically.
-  - MCP: `github` with actions toolset (bundled with this plugin; requires `GH_TOKEN`)
-  - CLI: `git`, `curl` (curl only for the in-progress-run Monitor poll)
-  - Env: `GH_TOKEN` (long-lived PAT, used by both the MCP server and the Monitor poll)
+- **action-run** — Trigger and monitor any GitHub Actions `workflow_dispatch` workflow by name through the `gh` CLI (GitHub MCP actions toolset as fallback), gather required inputs, and fix failures automatically.
+  - CLI: `git`, `gh` (tried first, `gh api` only); `curl` only for the Monitor poll on the MCP fallback
+  - MCP: `github` with actions toolset (bundled with this plugin) — fallback when `gh` has no access
+  - Env: `GH_TOKEN` (long-lived PAT) — only needed for the MCP fallback
   - Token: classic PAT `repo` + `workflow`, fine-grained `Actions: write`
-- **action-check** — Check the latest GitHub Actions workflow run through the GitHub MCP server's actions toolset, monitor in-progress runs, and report failures with logs.
-  - MCP: `github` with actions toolset (bundled with this plugin; requires `GH_TOKEN`)
-  - CLI: `git`, `curl` (curl only for the in-progress-run Monitor poll)
-  - Env: `GH_TOKEN` (long-lived PAT, used by both the MCP server and the Monitor poll)
+- **action-check** — Check the latest GitHub Actions workflow run through the `gh` CLI (GitHub MCP actions toolset as fallback), monitor in-progress runs, and report failures with logs.
+  - CLI: `git`, `gh` (tried first, `gh api` only); `curl` only for the Monitor poll on the MCP fallback
+  - MCP: `github` with actions toolset (bundled with this plugin) — fallback when `gh` has no access
+  - Env: `GH_TOKEN` (long-lived PAT) — only needed for the MCP fallback
   - Token: classic PAT `repo` (private repos), fine-grained `Actions: read`
 - **check-pr** — After a push, find the PR for the current branch, watch CI checks through to completion (Monitor poll), surface unresolved review comments, and fetch failed-job logs via the GitHub MCP server's actions toolset (`get_job_logs`).
   - MCP: `github` with actions toolset (bundled with this plugin; requires `GH_TOKEN`)
