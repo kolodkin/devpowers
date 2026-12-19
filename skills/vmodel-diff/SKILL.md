@@ -15,12 +15,13 @@ branch, base and arguments, same bytes.
 ## Steps
 
 1. Fetch the base (the default branch, usually `main`), and find the
-   branch's open PR (number, title, URL) with the github MCP
-   `list_pull_requests` tool, `head` set to `OWNER:BRANCH`:
+   branch's open PR (number, title, URL) with the `gh` CLI:
 
    ```bash
    git fetch -q origin main
    git branch --show-current
+   gh api "repos/OWNER/REPO/pulls?state=open&head=OWNER:BRANCH" \
+     --jq '.[] | {number, title, html_url}'
    ```
 
 2. Write the page. `.vmodel-diff/` is a scratch folder: add `.vmodel-diff/` to
