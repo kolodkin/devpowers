@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Record a short demo video from a scenario (YAML or JSON) using Playwright.
 //
-//   node record_demo.js scenario.yaml -o demo.mp4 [--music track.mp3 | --no-music]
+//   node record_demo.js scenario.yaml -o demo.mp4 [--music calm|bright|ambient|lofi|track.mp3 | --no-music]
 //                       [--volume 0.35] [--speed 1.3] [--gif]
 //
 // SKILL.md lists every scene and step type.
@@ -9,7 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
-const { makeMusic } = require('./make_music.js');
+const { makeMusic, MOODS } = require('./make_music.js');
 
 const ASSETS = path.join(__dirname, '..', 'assets');
 
@@ -377,9 +377,10 @@ async function main() {
     fs.copyFileSync(raw, args.output);
   } else {
     let music = args.music;
-    if (music === 'auto') {
+    const mood = music === 'auto' ? 'calm' : music;
+    if (MOODS[mood]) {
       music = path.join(work, 'music.wav');
-      makeMusic({ duration: dur + 1, output: music });
+      makeMusic({ duration: dur + 1, output: music, mood });
     }
     const fade = Math.min(2, dur / 4);
     const af = `volume=${args.volume},afade=t=in:st=0:d=1,afade=t=out:st=${Math.max(dur - fade, 0).toFixed(2)}:d=${fade.toFixed(2)}`;
