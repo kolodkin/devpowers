@@ -6,7 +6,7 @@ ENV="${KOKORO_ENV:-$HOME/.kokoro-tts/.kokoro-env}"
 if [ "$(uname)" = Darwin ]; then
   command -v brew >/dev/null || { echo "Homebrew is required"; exit 1; }
   command -v ffmpeg >/dev/null || brew install -q ffmpeg
-  # the espeak data path bundled with the Python package is broken on macOS
+  # kokoro_tts.py loads this copy
   [ -f /opt/homebrew/lib/libespeak-ng.1.dylib ] || brew install -q espeak-ng
   command -v uv >/dev/null || brew install -q uv
 fi

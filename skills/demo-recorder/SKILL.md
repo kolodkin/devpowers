@@ -158,16 +158,16 @@ quote them in commands.
 
 ## Voice-over
 
-`say: text` (any scene's step; `say:` on a title scene; top-level `say:` and `outro_say:` for
-the opening and outro cards) speaks a line from that moment, with Kokoro, on this machine.
+`say: text` speaks a line from that moment, with Kokoro, on this machine: as a step in any
+scene, as `say:` on a title scene, or top-level `say:` / `outro_say:` for the opening and outro cards.
 
-- Lines never overlap: the next `say`, the end of a title card and the end of the video wait
-  for the line in progress. Other steps carry on while it is spoken.
-- The first use runs `scripts/kokoro_setup.sh` (about a minute; downloads the model): it
-  needs `uv`, and on macOS Homebrew, and keeps its env in `~/.kokoro-tts`.
+- Lines never overlap: the next `say`, a title card's end and the video's end wait for the
+  line in progress. Other steps carry on meanwhile.
+- First use runs `scripts/kokoro_setup.sh` (about a minute, downloads the model). Needs `uv`,
+  on macOS also Homebrew; the env lives in `~/.kokoro-tts`.
 - Voices: `af_heart` (default), `am_michael` (US male), `bm_george` (UK male), from `--voice`
-  or a top-level `voice:`. Music drops to volume 0.12 under a voice unless `--volume` is given.
-- The recorder prints one row per line; on `TOO LONG` cut words or add a `wait` after the line.
+  or a top-level `voice:`. Music plays at 0.12 under a voice unless `--volume` is given.
+- A line printed as `TOO LONG`: cut words or add a `wait` after it.
 - Write for the ear: spell out what would be misread ("M P 4", "dev powers").
 - One line alone: `scripts/kokoro_tts.sh am_michael sample.wav "Hello there"`.
 

@@ -82,8 +82,8 @@ class Recorder {
     Object.assign(this, { page, speed, waitUntil: 'networkidle', vars: {}, t0: Date.now(), said: [], sayEnd: 0 });
   }
 
-  // Narration line, spoken from now. Lines never overlap: the next one (and the end of the
-  // video) first waits out this one's estimated length, at ~2.7 words a second plus kokoro_tts.py's lead and tail.
+  // Lines never overlap: the next one, and the end of the video, wait out this one's estimated
+  // length (~2.7 words a second, plus kokoro_tts.py's lead and tail).
   async say(text) {
     await this.sayDone();
     this.said.push({ start: (Date.now() - this.t0) / 1000, text: String(text) });
@@ -386,7 +386,7 @@ async function main() {
   await browser.close();
 
   const raw = path.join(work, 'raw.mp4');
-  // the recording can stop at the last screen change: hold the last frame up to the time recording really ended
+  // the recording can stop at the last screen change: hold the last frame to the real end
   ffmpeg('-i', await video.path(), '-vf', `tpad=stop_mode=clone:stop_duration=${wall.toFixed(2)}`, '-t', wall.toFixed(2), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
     '-r', '30', raw);
   const dur = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', raw],
