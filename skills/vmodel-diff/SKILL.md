@@ -15,21 +15,27 @@ branch, base and arguments, same bytes.
 ## Steps
 
 1. Fetch the base (the default branch, usually `main`), and find the
-   branch's open PR (number, title, URL) with the github MCP
-   `list_pull_requests` tool, `head` set to `OWNER:BRANCH`:
+   branch's open PR (number, title, URL) with the `gh` CLI:
 
    ```bash
    git fetch -q origin main
    git branch --show-current
+   gh api "repos/OWNER/REPO/pulls?state=open&head=OWNER:BRANCH" \
+     --jq '.[] | {number, title, html_url}'
    ```
 
 2. Write the page. `.vmodel-diff/` is a scratch folder: add `.vmodel-diff/` to
    `.git/info/exclude` if it is not there, and never commit it.
 
    ```bash
-   python3 vmodel_diff.py \
+   uv run --no-project --with pygments python vmodel_diff.py \
      --pr NUMBER --pr-title "TITLE" --pr-url URL --out .vmodel-diff/index.html
    ```
+
+   - No `uv`: `python3 vmodel_diff.py ...`, same arguments; syntax colours
+     then need Pygments installed.
+   - No open PR: drop `--pr` and `--pr-title`, and pass
+     `--pr-url https://github.com/OWNER/REPO/compare/BASE...BRANCH`.
 
    `--base` defaults to `origin/main`; pass `--base origin/BRANCH` for
    another default branch, and `--docs-root DIR` when the docs root is not
@@ -37,7 +43,7 @@ branch, base and arguments, same bytes.
 
 3. Publish it with the claude-artifacts `publish_files` tool, the file
    `.vmodel-diff/index.html` served as `index.html`:
-   - first time: title `PR NUMBER vmodel diff`, icon `document`; then
+   - first time: title `PR NUMBER vmodel diff` (`BRANCH vmodel diff` with no PR), icon `document`; then
      `declare_capabilities` with
      `{"comments": {"composer_only": true, "customAnchors": true}}`, which
      turns on per-line comments;
@@ -81,7 +87,7 @@ the publishing session wakes with the artifact and the thread.
 - File list (`docs/requirements`, `user_guide`, `architecture`, `designs`,
   then the rest), then one section per file with old and new line numbers.
 - **Viewed** (at the top and bottom of each file) collapses it, ticks it in the list and keeps it at the top of the page.
-  Ticks live in the viewer's browser (`localStorage`, one key per PR). A tick
+  Ticks live in the viewer's browser (`localStorage`, one key per PR, or per branch with no PR). A tick
   is tied to that file's diff, so a new commit clears only the files it
   changed.
 - Each file's footer links to it on GitHub at the current branch (the commit
