@@ -35,9 +35,13 @@ const hits = (t, q, beats, len, g, fn) => g * sum(beats, (b) => at(t, b * q, len
 const padPulse = (ch, t, q) => 0.8 * sum(ch, (m) => pad(note(m), t)) / ch.length +
   0.18 * Math.exp(-(t % (q / 2)) / 0.09) * Math.sin(TAU * note(ch[0] + 24) * t);
 
+// drums need hard bar edges, and `drive` squashes their peaks so the rest of the mix is not left quiet
+const DRUMS = { over: 0, fade: 0, drive: 3 };
+// the marimba line of `steps`, per bar: [beat, MIDI note]
+const STEPS_TUNE = [[[0, 76], [1.5, 72], [2.5, 74]], [[0, 77], [1.5, 74], [3, 72]], [[0, 74], [1, 71], [2.5, 67]], [[0, 72], [1.5, 76], [2.5, 79]]];
+
 // A mood is MIDI chords, one per bar, and bar(chord, t, q, barIndex): the bar's sound at t seconds in,
-// q being one beat. Bars overlap by `over` seconds and fade in and out over `fade` (0 = hard edges, for drums).
-// `drive` squashes drum peaks so the rest of the mix comes up; without it drum moods play far quieter than pads.
+// q being one beat. Bars overlap by `over` seconds and fade in and out over `fade`.
 const MOODS = {
   // I–vi–IV–V style, voiced low and open
   calm: { chords: [[48, 55, 64, 71], [45, 52, 60, 67], [41, 48, 57, 64], [43, 50, 59, 62]], bar: padPulse },
@@ -52,18 +56,15 @@ const MOODS = {
   // jazzy electric-piano chords, lazy kick, soft late hats
   lofi: {
     chords: [[50, 57, 60, 64, 65], [43, 53, 57, 59, 64], [48, 55, 59, 62, 64], [45, 52, 55, 59, 60]],
-    bpm: 74, over: 0, fade: 0, lowpass: 0.25, drive: 3,
-    bar: (ch, t, q) => 0.2 * sum(ch, (m) => at(t, 0, 2.4 * q, (u, d) => epiano(note(m), u, d))) +
-      0.15 * sum(ch.slice(1), (m) => at(t, 2.5 * q, 1.5 * q, (u, d) => epiano(note(m), u, d))) +
-      0.6 * at(t, 0, 2 * q, (u, d) => bass(note(ch[0] - 12), u, d)) +
-      0.9 * at(t, 0, q, kick) + 0.7 * at(t, 2.5 * q, q, kick) +
-      0.12 * sum([0.58, 1.58, 2.58, 3.58], (b) => at(t, b * q, 0.3 * q, hat)) +
-      0.2 * sum([1, 3], (b) => at(t, b * q, 0.3 * q, hat)),
+    ...DRUMS, bpm: 74, lowpass: 0.25,
+    bar: (ch, t, q) => ep(ch, t, 0, 2.4 * q, 0.2) + ep(ch.slice(1), t, 2.5 * q, 1.5 * q, 0.15) +
+      bs(ch[0] - 12, t, 0, 2 * q, 0.6) + 0.9 * at(t, 0, q, kick) + 0.7 * at(t, 2.5 * q, q, kick) +
+      hits(t, q, [0.58, 1.58, 2.58, 3.58], 0.3, 0.12, hat) + hits(t, q, [1, 3], 0.3, 0.2, hat),
   },
   // marimba skipping in 3-3-2 over a held chord, shaker, soft kick
   bounce: {
     chords: [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59]],
-    bpm: 112, over: 0, fade: 0, lowpass: 0.5, drive: 3,
+    ...DRUMS, bpm: 112, lowpass: 0.5,
     bar: (ch, t, q) => ep(ch, t, 0, 4 * q, 0.1) +
       0.3 * sum([[0, 2], [0.75, 3], [1.5, 1], [2.5, 3], [3.25, 2]], ([b, n]) => at(t, b * q, q, (u) => marimba(note(ch[n] + 12), u))) +
       bs(ch[0] - 12, t, 0, 1.5 * q, 0.55) + bs(ch[0] - 12, t, 2.5 * q, q, 0.45) +
@@ -74,20 +75,19 @@ const MOODS = {
   // walking bass, offbeat electric-piano chords, a marimba tune on top
   steps: {
     chords: [[45, 52, 55, 60], [50, 53, 57, 60], [43, 50, 55, 59], [48, 52, 55, 59]],
-    tune: [[[0, 76], [1.5, 72], [2.5, 74]], [[0, 77], [1.5, 74], [3, 72]], [[0, 74], [1, 71], [2.5, 67]], [[0, 72], [1.5, 76], [2.5, 79]]],
-    bpm: 116, over: 0, fade: 0, lowpass: 0.45, drive: 3,
+    ...DRUMS, bpm: 116, lowpass: 0.45,
     bar: (ch, t, q, i) => sum([0.5, 1.5, 2.5, 3.5], (b) => ep(ch, t, b * q, 0.35 * q, 0.14)) +
       [ch[0], ch[1], ch[2], ch[1]].reduce((acc, n, b) => acc + bs(n - 12, t, b * q, q, b ? 0.5 : 0.55), 0) +
-      0.28 * sum(MOODS.steps.tune[i % 4], ([b, n]) => at(t, b * q, q, (u) => marimba(note(n), u))) +
+      0.28 * sum(STEPS_TUNE[i % 4], ([b, n]) => at(t, b * q, q, (u) => marimba(note(n), u))) +
       hits(t, q, [0, 2], 1, 0.7, kick) + hits(t, q, [1, 3], 0.5, 0.12, snap) +
       hits(t, q, [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], 0.3, 0.06, hat),
   },
 };
 
-function makeMusic({ duration = 30, output = 'music.wav', mood = 'calm', bpm = MOODS[mood]?.bpm ?? 92 } = {}) {
-  const m = MOODS[mood];
+function makeMusic({ duration = 30, output = 'music.wav', mood = 'calm', bpm } = {}) {
+  const m = Object.hasOwn(MOODS, mood) && MOODS[mood];
   if (!m) throw new Error(`unknown mood: ${mood} (${Object.keys(MOODS).join(', ')})`);
-  const q = 60 / bpm;
+  const q = 60 / (bpm ?? m.bpm ?? 92);
   const nBar = Math.floor(4 * q * SR);
   const total = Math.floor(duration * SR);
   const over = Math.floor((m.over ?? 0.4) * SR);

@@ -306,6 +306,9 @@ function parseArgs(argv) {
     else throw new Error(`unknown argument: ${v}`);
   }
   if (!a.scenario) throw new Error('usage: record_demo.js scenario.yaml [-o demo.mp4]');
+  if (!a.noMusic && a.music !== 'auto' && !Object.hasOwn(MOODS, a.music) && !fs.existsSync(a.music)) {
+    throw new Error(`--music ${a.music}: not a mood (${Object.keys(MOODS).join(', ')}) and no such file`);
+  }
   return a;
 }
 
@@ -378,7 +381,7 @@ async function main() {
   } else {
     let music = args.music;
     const mood = music === 'auto' ? 'calm' : music;
-    if (MOODS[mood]) {
+    if (Object.hasOwn(MOODS, mood)) {
       music = path.join(work, 'music.wav');
       makeMusic({ duration: dur + 1, output: music, mood });
     }
