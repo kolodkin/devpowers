@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>$repo vmodel view</title>
-<meta name="claude:search" content="A list of every requirement marker in one repository, grouped by V-model layer. Each row links to the statement in its doc and to the tests that name it, with the lines highlighted on GitHub. A filter box narrows the list by ID, file or missing test.">
+<meta name="claude:search" content="A list of every requirement topic in one repository, grouped by V-model layer. Each topic links to the statement in its doc and lists the names of its tests as links, with the lines highlighted on GitHub. A filter box narrows the list by ID, test name, file or missing test.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -18,22 +18,23 @@ p{margin:0;color:var(--mute)}a{color:var(--link)}
 input{font:inherit;color:var(--ink);background:var(--glass);border:1px solid var(--edge);border-radius:999px;min-height:44px;padding:0 18px;margin-top:20px;width:min(100%,420px)}
 section{background:var(--glass);border:1px solid var(--edge);border-radius:24px;margin-top:24px;padding:16px 20px}
 h2{font-size:20px;font-weight:800;margin:0 0 4px}small{color:var(--mute);font-weight:600}
-ul{list-style:none;margin:0;padding:0}
-li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,2fr) minmax(0,5fr);gap:4px 16px;padding:10px 0;border-top:1px solid var(--line)}
-code{font:600 14px/1.7 "JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere}
-li span{display:flex;flex-direction:column;align-items:flex-start;font-size:15px;overflow-wrap:anywhere}
+article{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:4px 24px;padding:14px 0;border-top:1px solid var(--line)}
+article>div{overflow-wrap:anywhere;font-size:15px}
+code{display:block;font:600 14px/1.7 "JetBrains Mono",ui-monospace,monospace}
+h3{font-size:13px;font-weight:500;color:var(--mute);margin:0}ul+h3{margin-top:10px}
+ul{margin:0 0 4px;padding-left:18px}li a{color:var(--ink);text-decoration-color:var(--mute)}
 em{color:var(--red);font-style:normal;font-weight:600}
 [hidden]{display:none!important}
-@media(max-width:700px){li{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){article{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
 <header><h1>V-model view of $repo</h1>
-<p>$total requirements on $ref at <a href="$commit_url" target="_blank" rel="noopener">$sha</a>, $untested without a test. Each link opens the source on GitHub with the lines highlighted.</p>
-<input id="q" type="search" aria-label="Filter" placeholder="Filter by ID, file or “no test”"></header>
+<p>$total topics and $tests tests on $ref at <a href="$commit_url" target="_blank" rel="noopener">$sha</a>, $untested topics without a test. A topic names a part of the behavior; its test names are what it promises. Each link opens the source on GitHub with the lines highlighted.</p>
+<input id="q" type="search" aria-label="Filter" placeholder="Filter by ID, test, file or “no test”"></header>
 <main>$body</main>
 <script>{
 const q=document.getElementById('q');
 q.oninput=()=>{const t=q.value.trim().toLowerCase();
   for(const s of document.querySelectorAll('section')){let n=0;
-    for(const l of s.querySelectorAll('li')){l.hidden=!l.textContent.toLowerCase().includes(t);n+=!l.hidden}
+    for(const l of s.querySelectorAll('article')){l.hidden=!l.textContent.toLowerCase().includes(t);n+=!l.hidden}
     s.hidden=!n;s.querySelector('small').textContent=n}};
 }</script></body></html>

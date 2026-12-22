@@ -1,4 +1,4 @@
-"""Write one HTML page listing every requirement marker at HEAD by layer, linked to its doc and tests.
+"""Write one HTML page listing every topic (`req:` marker) at HEAD by layer, with its doc and the names of its tests.
 
 See SKILL.md beside this file — "How the page behaves".
 
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import re
 import string
 import subprocess
 import sys
@@ -24,51 +25,103 @@ from vmodel_diff import RANK, TEST_PATH, git, marks  # noqa: E402
 TEMPLATE = Path(__file__).with_name("template.html")
 LAYERS = [r.removeprefix("docs/") for r in RANK]
 
-Span = tuple[str, int, int]  # path, first line, last line
+Span = tuple[str, int, int, str]  # path, first line, last line, link text
+
+MARK = re.compile(r"\breq:\s*[\w-]+/")
+COMMENT = re.compile(r"\s*(#|//|\*|/\*|$)")
+# a file's opening lines: a marker above them speaks for the tests that follow, not for the first one
+HEADER = re.compile(r"""\s*(import\b|from\b|["']{3}|["']use )""")
+QUOTED = r"""\(\s*(?P<q>["'`])(?P<name>(?:\\.|(?!(?P=q)).)+)(?P=q)"""
+GROUP = re.compile(r"\s*(?:class\s+Test\w*|(?:test\.)?describe[\w.]*" + QUOTED + ")")
+# the second form is the `])("name", ...)` that ends a multi-line test.each
+TEST = re.compile(r"\s*(?:(?:async )?def test_(?P<py>\w+)|(?:(?:test|it)\b(?!\.(?:step|use|describe))[\w.]*(?:\(.*\))?|[\])}]*\))" + QUOTED + ")")
+
+
+def named_tests(lines: list[str], mark: int) -> list[tuple[int, str]]:
+    r"""(line, name) of the tests a marker on line `mark` speaks for: one test, or all in the group, loop or file below it.
+
+    >>> named_tests(["# req: r/a/x", "@parametrize(", "    'q', [1],", ")", "def test_it_works(q): ...", "def test_b(): ..."], 1)
+    [(5, 'it works')]
+    >>> named_tests(["// req: r/a/x", "describe('a run', () => {", "  test(", "    'wins', f)", "  it('ends', f)", "})", "test('b', f)"], 1)
+    [(3, 'a run: wins'), (5, 'a run: ends')]
+    >>> named_tests(["// req: r/a/x", "for (const c of C) {", "  test(`it's ${c}`, f)", "}", "test('b', f)"], 1)
+    [(3, "it's ${c}")]
+    >>> named_tests(["# req: r/a/x", "import x", "def test_a(): ...", "def test_b(): ...", "# req: r/a/y", "def test_c(): ..."], 1)
+    [(3, 'a'), (4, 'b')]
+    >>> named_tests(["// req: r/a/x", "func TestOther(t *testing.T) {}"], 1)
+    []
+    """
+    # shortcut: knows pytest and Jest/Vitest/Playwright names, others show the line number; add a pattern when a repo needs it
+    indent = lambda s: len(s) - len(s.lstrip())
+    start = next((n for n in range(mark, len(lines)) if not COMMENT.match(lines[n])), len(lines))
+    # a marker inside a deeper block, such as a string in a test, speaks for nothing outside it
+    if start == len(lines) or indent(lines[start]) < indent(lines[mark - 1]) - 1:
+        return []
+    base, header = indent(lines[start]), HEADER.match(lines[start])
+    out: list[tuple[int, str]] = []
+    group = ""
+    for n in range(start, len(lines)):
+        line = lines[n]
+        if MARK.search(line):
+            break
+        if not line.strip():
+            continue
+        if not header and (indent(line) < base or (out and indent(line) == base)):
+            break
+        text = "\n".join(lines[n : n + 2])  # the name can sit on the line after `test(`
+        if g := GROUP.match(text):
+            group = f"{g['name']}: " if g["name"] else ""
+        elif m := TEST.match(text):
+            out.append((n + 1, group + (m["py"].replace("_", " ") if m["py"] else m["name"])))
+            if not header and indent(line) == base:
+                break
+    return out
 
 
 def spans(path: str, text: str, docs_root: str) -> list[tuple[str, Span]]:
-    r"""Each ID in a file with the lines to highlight, blank lines at the end left out.
+    r"""Each ID in a file with the lines to highlight: a doc's block without its last blank lines, or a test.
 
     >>> spans("docs/r/a.md", "<!-- req: x -->\nX.\n\n<!-- req: y -->\nY.\n", "docs")
-    [('r/a/x', ('docs/r/a.md', 1, 2)), ('r/a/y', ('docs/r/a.md', 4, 5))]
-    >>> spans("tests/a.py", "# req: r/a/x, r/a/y\ndef test(): ...\n# req: r/a/x", "docs")
-    [('r/a/x', ('tests/a.py', 1, 1)), ('r/a/y', ('tests/a.py', 1, 1)), ('r/a/x', ('tests/a.py', 3, 3))]
+    [('r/a/x', ('docs/r/a.md', 1, 2, 'doc L1-2')), ('r/a/y', ('docs/r/a.md', 4, 5, 'doc L4-5'))]
+    >>> spans("tests/a.py", "# req: r/a/x, r/a/y\ndef test_z(): ...\n# req: r/a/x", "docs")
+    [('r/a/x', ('tests/a.py', 1, 2, 'z')), ('r/a/y', ('tests/a.py', 1, 2, 'z')), ('r/a/x', ('tests/a.py', 3, 3, 'L3'))]
 
     An ID always has a slash, which tells it from a typed parameter; a page outside the docs root has no ID:
 
     >>> spans("src/app.ts", "(req: Request) => 1", "docs") + spans("README.md", "<!-- req: x -->", "docs")
     []
     """
-    if path.endswith(".md") and not path.startswith(docs_root + "/"):
+    md = path.endswith(".md")
+    if md and not path.startswith(docs_root + "/"):
         return []
     lines = text.splitlines()
     out: list[tuple[str, Span]] = []
     for n, ids in marks(path, text, docs_root).items():
-        for i in ids:
-            if "/" not in i or not lines[n - 1].strip():
-                continue
-            # only a doc's block runs over lines
-            if path.endswith(".md") and out and out[-1][0] == i:
-                out[-1] = (i, (path, out[-1][1][1], n))
-            else:
-                out.append((i, (path, n, n)))
+        ids = [i for i in ids if "/" in i]
+        if not ids or not lines[n - 1].strip():
+            continue
+        if md:
+            i = ids[0]
+            first = out.pop()[1][1] if out and out[-1][0] == i else n
+            out.append((i, (path, first, n, f"doc L{first}-{n}")))
+            continue
+        tests = named_tests(lines, n)
+        # one test: from its marker to its name; several: each on its own line
+        found = [(n, tests[0][0], tests[0][1])] if len(tests) == 1 else [(t, t, name) for t, name in tests] or [(n, n, f"L{n}")]
+        out += [(i, (path, *f)) for i in ids for f in found]
     return out
 
 
-def link(blob: str, span: Span, label: str) -> str:
+def link(blob: str, span: Span) -> str:
     """A GitHub link that highlights the span; `plain=1` shows a doc's source instead of the rendered page.
 
-    >>> link("https://github.com/o/r/blob/abc/", ("docs/a b.md", 3, 5), "doc ")
+    >>> link("https://github.com/o/r/blob/abc/", ("docs/a b.md", 3, 5, "doc L3-5"))
     '<a href="https://github.com/o/r/blob/abc/docs/a%20b.md?plain=1#L3-L5" target="_blank" rel="noopener">doc L3-5</a>'
     """
-    path, a, b = span
+    path, a, b, label = span
     plain = "?plain=1" if path.endswith(".md") else ""
-    to, short = (f"-L{b}", f"-{b}") if b > a else ("", "")
-    return (
-        f'<a href="{html.escape(blob + quote(path))}{plain}#L{a}{to}" target="_blank" rel="noopener">'
-        f"{html.escape(label)}L{a}{short}</a>"
-    )
+    to = f"-L{b}" if b > a else ""
+    return f'<a href="{html.escape(blob + quote(path))}{plain}#L{a}{to}" target="_blank" rel="noopener">{html.escape(label)}</a>'
 
 
 def page(found: list[tuple[str, Span]], repo_url: str, ref: str, sha: str) -> str:
@@ -80,18 +133,17 @@ def page(found: list[tuple[str, Span]], repo_url: str, ref: str, sha: str) -> st
     proved = {i for i, ss in tests.items() if any(TEST_PATH.search(s[0]) for s in ss)}
 
     def row(i: str) -> str:
-        doc = " ".join(link(blob, s, "doc ") for s in docs.get(i, [])) or "<em>no doc</em>"
-        # one line per file: its path on the first link, then the other lines
+        doc = " ".join(link(blob, s) for s in docs.get(i, [])) or "<em>no doc</em>"
         named = [
-            "<div>" + ", ".join(link(blob, s, "" if n else f"{path} ") for n, s in enumerate(ss)) + "</div>"
+            f"<h3>{html.escape(path)}</h3><ul>" + "".join(f"<li>{link(blob, s)}</li>" for s in ss) + "</ul>"
             for path, ss in groupby(tests.get(i, []), key=lambda s: s[0])
         ]
         if i not in proved:  # a marker outside the tests is support, not proof (devpowers:vmodel)
             named.append("<em>no test</em>")
-        return f"<li><code>{html.escape(i)}</code><span>{doc}</span><span>{' '.join(named)}</span></li>"
+        return f"<article><div><code>{html.escape(i)}</code> {doc}</div><div>{''.join(named)}</div></article>"
 
     def section(title: str, ids: list[str]) -> str:
-        return f'<section><h2>{html.escape(title)} <small>{len(ids)}</small></h2><ul>{"".join(map(row, ids))}</ul></section>'
+        return f'<section><h2>{html.escape(title)} <small>{len(ids)}</small></h2>{"".join(map(row, ids))}</section>'
 
     layers: dict[str, list[str]] = {}
     for i in sorted(docs):
@@ -103,13 +155,13 @@ def page(found: list[tuple[str, Span]], repo_url: str, ref: str, sha: str) -> st
     return string.Template(TEMPLATE.read_text(encoding="utf-8")).substitute(
         repo=html.escape(repo_url.rstrip("/").rsplit("/", 1)[-1]), ref=html.escape(ref), sha=sha[:7],
         commit_url=html.escape(f"{repo_url.rstrip('/')}/commit/{sha}"),
-        total=len(docs), untested=len(docs.keys() - proved),
-        body=body or "<p>No requirement markers found.</p>",
+        total=len(docs), tests=len({s for ss in tests.values() for s in ss}), untested=len(docs.keys() - proved),
+        body=body or "<p>No req: markers found.</p>",
     )
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Write an HTML page of every requirement marker, by layer.")
+    ap = argparse.ArgumentParser(description="Write an HTML page of every topic (req: marker) and its tests, by layer.")
     ap.add_argument("--repo-url", required=True, help="https://github.com/OWNER/REPO")
     ap.add_argument("--docs-root", default="docs", help="a requirement ID is the page's path under it")
     ap.add_argument("--out", default=".vmodel-view/index.html")
@@ -127,7 +179,7 @@ def main() -> None:
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(page(found, a.repo_url, git("branch", "--show-current").strip() or sha[:7], sha), encoding="utf-8")
-    print(f"{out}: {len({i for i, _ in found})} requirements")
+    print(f"{out}: {len({i for i, _ in found})} topics")
 
 
 if __name__ == "__main__":
