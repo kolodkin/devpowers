@@ -37,6 +37,18 @@ GROUP = re.compile(r"\s*(?:class\s+Test\w*|(?:test\.)?describe[\w.]*" + QUOTED +
 TEST = re.compile(r"\s*(?:(?:async )?def test_(?P<py>\w+)|(?:(?:test|it)\b(?!\.(?:step|use|describe))[\w.]*(?:\(.*\))?|[\])}]*\))" + QUOTED + ")")
 
 
+NAMED = re.compile(r"\.(py|[cm]?[jt]sx?)$")  # the languages TEST reads
+
+
+def indent(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def test_name(text: str) -> str | None:
+    m = TEST.match(text)
+    return m and (m["py"].replace("_", " ") if m["py"] else m["name"])
+
+
 def named_tests(lines: list[str], mark: int) -> list[tuple[int, str]]:
     r"""(line, name) of the tests a marker on line `mark` speaks for: one test, or all in the group, loop or file below it.
 
@@ -52,7 +64,6 @@ def named_tests(lines: list[str], mark: int) -> list[tuple[int, str]]:
     []
     """
     # shortcut: knows pytest and Jest/Vitest/Playwright names, others show the line number; add a pattern when a repo needs it
-    indent = lambda s: len(s) - len(s.lstrip())
     start = next((n for n in range(mark, len(lines)) if not COMMENT.match(lines[n])), len(lines))
     # a marker inside a deeper block, such as a string in a test, speaks for nothing outside it
     if start == len(lines) or indent(lines[start]) < indent(lines[mark - 1]) - 1:
@@ -71,8 +82,8 @@ def named_tests(lines: list[str], mark: int) -> list[tuple[int, str]]:
         text = "\n".join(lines[n : n + 2])  # the name can sit on the line after `test(`
         if g := GROUP.match(text):
             group = f"{g['name']}: " if g["name"] else ""
-        elif m := TEST.match(text):
-            out.append((n + 1, group + (m["py"].replace("_", " ") if m["py"] else m["name"])))
+        elif name := test_name(text):
+            out.append((n + 1, group + name))
             if not header and indent(line) == base:
                 break
     return out
@@ -112,6 +123,25 @@ def spans(path: str, text: str, docs_root: str) -> list[tuple[str, Span]]:
     return out
 
 
+def untagged(path: str, text: str, tagged: set[int]) -> list[Span]:
+    r"""The file's tests that no marker speaks for; `tagged` holds the lines of those one does.
+
+    >>> untagged("a.test.ts", "test('a', f)\ndescribe('run', () => {\n  it('b', f)\n})\n\ntest('c', f)", {1})
+    [('a.test.ts', 3, 3, 'run: b'), ('a.test.ts', 6, 6, 'c')]
+    """
+    lines = text.splitlines()
+    out, group, depth = [], "", 0
+    for n, line in enumerate(lines, 1):
+        if not line.strip():
+            continue
+        pair = "\n".join(lines[n - 1 : n + 1])
+        if g := GROUP.match(pair):
+            group, depth = f"{g['name']}: " if g["name"] else "", indent(line)
+        elif n not in tagged and (name := test_name(pair)):
+            out.append((path, n, n, (group if indent(line) > depth else "") + name))
+    return out
+
+
 def link(blob: str, span: Span) -> str:
     """A GitHub link that highlights the span; `plain=1` shows a doc's source instead of the rendered page.
 
@@ -124,7 +154,7 @@ def link(blob: str, span: Span) -> str:
     return f'<a href="{html.escape(blob + quote(path))}{plain}#L{a}{to}" target="_blank" rel="noopener">{html.escape(label)}</a>'
 
 
-def page(found: list[tuple[str, Span]], repo_url: str, ref: str, sha: str) -> str:
+def page(found: list[tuple[str, Span]], loose: list[Span], repo_url: str, ref: str, sha: str) -> str:
     blob = f"{repo_url.rstrip('/')}/blob/{sha}/"
     docs: dict[str, list[Span]] = {}
     tests: dict[str, list[Span]] = {}
@@ -132,12 +162,14 @@ def page(found: list[tuple[str, Span]], repo_url: str, ref: str, sha: str) -> st
         (docs if s[0].endswith(".md") else tests).setdefault(i, []).append(s)
     proved = {i for i, ss in tests.items() if any(TEST_PATH.search(s[0]) for s in ss)}
 
+    def by_file(ss: list[Span]) -> list[tuple[str, int, str]]:
+        """(path, how many, their links as a list) per file."""
+        files = [(path, list(g)) for path, g in groupby(ss, key=lambda s: s[0])]
+        return [(path, len(g), "<ul>" + "".join(f"<li>{link(blob, s)}</li>" for s in g) + "</ul>") for path, g in files]
+
     def row(i: str) -> str:
         doc = " ".join(link(blob, s) for s in docs.get(i, [])) or "<em>no doc</em>"
-        named = [
-            f"<h3>{html.escape(path)}</h3><ul>" + "".join(f"<li>{link(blob, s)}</li>" for s in ss) + "</ul>"
-            for path, ss in groupby(tests.get(i, []), key=lambda s: s[0])
-        ]
+        named = [f"<h3>{html.escape(path)}</h3>{ul}" for path, _, ul in by_file(tests.get(i, []))]
         if i not in proved:  # a marker outside the tests is support, not proof (devpowers:vmodel)
             named.append("<em>no test</em>")
         return f"<article><div><code>{html.escape(i)}</code> {doc}</div><div>{''.join(named)}</div></article>"
@@ -152,10 +184,14 @@ def page(found: list[tuple[str, Span]], repo_url: str, ref: str, sha: str) -> st
     body = "".join(section(x.replace("_", " ").capitalize(), layers[x]) for x in order)
     if orphans := sorted(tests.keys() - docs.keys()):
         body += section("Named by a test, missing from the docs", orphans)
+    if loose:
+        body += f'<section><h2>Tests with no topic <small>{len(loose)}</small></h2><p>No marker names a topic for these. Unit tests carry none by design.</p>' + "".join(
+            f'<article data-n="{n}"><div><code>{html.escape(path)}</code></div><div>{ul}</div></article>' for path, n, ul in by_file(loose)
+        ) + "</section>"
     return string.Template(TEMPLATE.read_text(encoding="utf-8")).substitute(
         repo=html.escape(repo_url.rstrip("/").rsplit("/", 1)[-1]), ref=html.escape(ref), sha=sha[:7],
         commit_url=html.escape(f"{repo_url.rstrip('/')}/commit/{sha}"),
-        total=len(docs), tests=len({s for ss in tests.values() for s in ss}), untested=len(docs.keys() - proved),
+        total=len(docs), tests=len({s for ss in tests.values() for s in ss}), untested=len(docs.keys() - proved), loose=len(loose),
         body=body or "<p>No req: markers found.</p>",
     )
 
@@ -172,14 +208,19 @@ def main() -> None:
     grep = subprocess.run(["git", "grep", "-zlI", "--full-name", "req:", sha, "--", ":/"], capture_output=True, text=True)
     if grep.returncode > 1:  # 1 is "no match"
         sys.exit(grep.stderr)
-    found = []
-    for obj in grep.stdout.split("\0")[:-1]:
-        text = subprocess.run(["git", "show", obj], check=True, capture_output=True).stdout.decode("utf-8", "replace")
-        found += spans(obj.split(":", 1)[1], text, a.docs_root.strip("/"))
+    marked = {obj.split(":", 1)[1] for obj in grep.stdout.split("\0")[:-1]}
+    code = {p for p in git("ls-tree", "-rz", "--name-only", "--full-tree", sha).split("\0") if TEST_PATH.search(p) and NAMED.search(p)}
+    found, loose = [], []
+    for path in sorted(marked | code):
+        text = subprocess.run(["git", "show", f"{sha}:{path}"], check=True, capture_output=True).stdout.decode("utf-8", "replace")
+        here = spans(path, text, a.docs_root.strip("/"))
+        found += here
+        if path in code:
+            loose += untagged(path, text, {s[2] for _, s in here})
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(page(found, a.repo_url, git("branch", "--show-current").strip() or sha[:7], sha), encoding="utf-8")
-    print(f"{out}: {len({i for i, _ in found})} topics")
+    out.write_text(page(found, loose, a.repo_url, git("branch", "--show-current").strip() or sha[:7], sha), encoding="utf-8")
+    print(f"{out}: {len({i for i, _ in found})} topics, {len(loose)} tests with no topic")
 
 
 if __name__ == "__main__":

@@ -30,8 +30,8 @@ folders side by side.
    `REPO vmodel view`, icon `list`. To refresh it, rebuild and pass the
    artifact's `slug` and live `base_version`, so the link stays the same.
 
-4. Reply with the link and one line: how many topics and tests, and how
-   many topics have no test.
+4. Reply with the link and one line: how many topics and tests, how
+   many topics have no test, and how many tests have no topic.
 
 ## How the page behaves
 
@@ -49,7 +49,9 @@ folders side by side.
 - **no test** marks an ID that no test file names (by path, as in
   `vmodel-diff`). A marker in other source is still linked, but is support,
   not proof.
-- A last section lists IDs that a test names and no doc defines.
+- Two sections close the page: IDs that a test names and no doc defines, and
+  **Tests with no topic**, by file. Unit tests are there by design, since they
+  carry no ID; an acceptance or system test there is missing its marker.
 - The filter box matches IDs, test names, file paths and `no test`.
 - Links are fixed to the commit, so later pushes do not shift the lines. A
   private repo's links need a GitHub login.

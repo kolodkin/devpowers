@@ -28,13 +28,13 @@ em{color:var(--red);font-style:normal;font-weight:600}
 @media(max-width:700px){article{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
 <header><h1>V-model view of $repo</h1>
-<p>$total topics and $tests tests on $ref at <a href="$commit_url" target="_blank" rel="noopener">$sha</a>, $untested topics without a test. A topic names a part of the behavior; its test names are what it promises. Each link opens the source on GitHub with the lines highlighted.</p>
+<p>$total topics and $tests tests on $ref at <a href="$commit_url" target="_blank" rel="noopener">$sha</a>, $untested topics without a test and $loose tests with no topic. A topic names a part of the behavior; its test names are what it promises. Each link opens the source on GitHub with the lines highlighted.</p>
 <input id="q" type="search" aria-label="Filter" placeholder="Filter by ID, test, file or “no test”"></header>
 <main>$body</main>
 <script>{
 const q=document.getElementById('q');
 q.oninput=()=>{const t=q.value.trim().toLowerCase();
   for(const s of document.querySelectorAll('section')){let n=0;
-    for(const l of s.querySelectorAll('article')){l.hidden=!l.textContent.toLowerCase().includes(t);n+=!l.hidden}
+    for(const l of s.querySelectorAll('article')){l.hidden=!l.textContent.toLowerCase().includes(t);if(!l.hidden)n+=+(l.dataset.n||1)}
     s.hidden=!n;s.querySelector('small').textContent=n}};
 }</script></body></html>
