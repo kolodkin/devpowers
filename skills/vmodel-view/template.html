@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>$repo vmodel view</title>
+<meta name="claude:search" content="A list of every requirement marker in one repository, grouped by V-model layer. Each row links to the statement in its doc and to the tests that name it, with the lines highlighted on GitHub. A filter box narrows the list by ID, file or missing test.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* the vmodel-diff page's look, cut down to a list */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#0b0d13);--ink:light-dark(#0f1420,#eef1f7);--mute:light-dark(#566074,#9aa3b5);--line:light-dark(rgb(15 20 32/.1),rgb(255 255 255/.1));
+--glass:light-dark(rgb(255 255 255/.6),rgb(40 46 60/.5));--edge:light-dark(rgb(255 255 255/.85),rgb(255 255 255/.16));--red:light-dark(#d1002a,#ff6b86);--link:light-dark(#0a5ea8,#7cc4ff);
+--blob1:light-dark(#9ec5ff,#1d3f8a);--blob2:light-dark(#ffc2e2,#6b1f55)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;padding:clamp(20px,3vw,48px) max(2vw,12px)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(60vmax 60vmax at 8% 0%,var(--blob1),transparent 60%),radial-gradient(50vmax 50vmax at 100% 20%,var(--blob2),transparent 60%)}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0 0 12px;overflow-wrap:anywhere}
+p{margin:0;color:var(--mute)}a{color:var(--link)}
+input{font:inherit;color:var(--ink);background:var(--glass);border:1px solid var(--edge);border-radius:999px;min-height:44px;padding:0 18px;margin-top:20px;width:min(100%,420px)}
+section{background:var(--glass);border:1px solid var(--edge);border-radius:24px;margin-top:24px;padding:16px 20px}
+h2{font-size:20px;font-weight:800;margin:0 0 4px}small{color:var(--mute);font-weight:600}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,2fr) minmax(0,5fr);gap:4px 16px;padding:10px 0;border-top:1px solid var(--line)}
+code{font:600 14px/1.7 "JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+li span{display:flex;flex-direction:column;align-items:flex-start;font-size:15px;overflow-wrap:anywhere}
+em{color:var(--red);font-style:normal;font-weight:600}
+[hidden]{display:none!important}
+@media(max-width:700px){li{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header><h1>V-model view of $repo</h1>
+<p>$total requirements on $ref at <a href="$commit_url" target="_blank" rel="noopener">$sha</a>, $untested without a test. Each link opens the source on GitHub with the lines highlighted.</p>
+<input id="q" type="search" aria-label="Filter" placeholder="Filter by ID, file or “no test”"></header>
+<main>$body</main>
+<script>{
+const q=document.getElementById('q');
+q.oninput=()=>{const t=q.value.trim().toLowerCase();
+  for(const s of document.querySelectorAll('section')){let n=0;
+    for(const l of s.querySelectorAll('li')){l.hidden=!l.textContent.toLowerCase().includes(t);n+=!l.hidden}
+    s.hidden=!n;s.querySelector('small').textContent=n}};
+}</script></body></html>
