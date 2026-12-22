@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Generate soft, royalty-free background music as a WAV.
 //
-//   node make_music.js -d 45 -o music.wav [--mood calm|bright|ambient|lofi|bounce] [--bpm 92]
+//   node make_music.js -d 45 -o music.wav [--mood calm|bright|ambient|lofi|bounce|steps] [--bpm 92]
 const fs = require('fs');
 
 const SR = 44100;
@@ -20,6 +20,7 @@ const bass = (f, t, d) => Math.min(1, t / 0.005, (d - t) / 0.03) * Math.exp(-t /
 const marimba = (f, t) => Math.exp(-t / 0.16) * (Math.sin(TAU * f * t) + 0.35 * Math.exp(-t / 0.03) * Math.sin(TAU * 4 * f * t));
 const kick = (t) => Math.exp(-t / 0.12) * Math.sin(TAU * (45 * t + 3 * (1 - Math.exp(-t / 0.04)))); // 120 Hz sweeping to 45
 const hat = (t) => Math.exp(-t / 0.025) * (Math.random() - Math.random());
+const snap = (t) => Math.exp(-t / 0.06) * (Math.random() - Math.random());
 
 // fn(u, d) while t is inside a note that starts at s and lasts d, else silence
 const at = (t, s, d, fn) => (t >= s && t < s + d ? fn(t - s, d) : 0);
@@ -69,6 +70,17 @@ const MOODS = {
       hits(t, q, [0, 2], 1, 0.7, kick) + hits(t, q, [3.5], 0.5, 0.4, kick) +
       hits(t, q, [0, 0.25, 0.75, 1, 1.25, 1.75, 2, 2.25, 2.75, 3, 3.25, 3.75], 0.2, 0.04, hat) +
       hits(t, q, [0.5, 1.5, 2.5, 3.5], 0.2, 0.09, hat),
+  },
+  // walking bass, offbeat electric-piano chords, a marimba tune on top
+  steps: {
+    chords: [[45, 52, 55, 60], [50, 53, 57, 60], [43, 50, 55, 59], [48, 52, 55, 59]],
+    tune: [[[0, 76], [1.5, 72], [2.5, 74]], [[0, 77], [1.5, 74], [3, 72]], [[0, 74], [1, 71], [2.5, 67]], [[0, 72], [1.5, 76], [2.5, 79]]],
+    bpm: 116, over: 0, fade: 0, lowpass: 0.45, drive: 3,
+    bar: (ch, t, q, i) => sum([0.5, 1.5, 2.5, 3.5], (b) => ep(ch, t, b * q, 0.35 * q, 0.14)) +
+      [ch[0], ch[1], ch[2], ch[1]].reduce((acc, n, b) => acc + bs(n - 12, t, b * q, q, b ? 0.5 : 0.55), 0) +
+      0.28 * sum(MOODS.steps.tune[i % 4], ([b, n]) => at(t, b * q, q, (u) => marimba(note(n), u))) +
+      hits(t, q, [0, 2], 1, 0.7, kick) + hits(t, q, [1, 3], 0.5, 0.12, snap) +
+      hits(t, q, [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], 0.3, 0.06, hat),
   },
 };
 

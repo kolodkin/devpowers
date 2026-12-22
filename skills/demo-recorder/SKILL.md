@@ -17,7 +17,7 @@ Files:
 - `scripts/record_demo.js` — the recorder. Needs `node`, `playwright`, `ffmpeg`, and for a
   YAML scenario `yaml` or `js-yaml` (a `.json` scenario needs neither). Run it from the
   project root: it takes the modules the project has installed.
-- `scripts/make_music.js` — the generated music behind `--music calm|bright|ambient|lofi|bounce`.
+- `scripts/make_music.js` — the generated music behind `--music calm|bright|ambient|lofi|bounce|steps`.
 - `assets/xterm.js`, `assets/xterm.css` — xterm.js 5.5, inlined so no network is needed.
 - `examples/live-share/` — `app.js` (a note app whose state lives in the tab) and
   `scenario.yaml`, which uses `overlay`, `paste: clipboard` and `capture` together.
@@ -81,14 +81,14 @@ Files:
 
 ```bash
 node scripts/record_demo.js scenario.yaml -o out/demo.mp4                 # generated music, calm
-node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --music lofi   # calm|bright|ambient|lofi|bounce
+node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --music lofi   # calm|bright|ambient|lofi|bounce|steps
 node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --music track.mp3 --volume 0.3
 node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --no-music --gif --speed 1.3
 ```
 
 `--speed` > 1 shortens waits and typing; `--gif` also writes a 960-px GIF.
 A supplied music track is looped and trimmed to the video length.
-Generated music: `node scripts/make_music.js -d 45 --mood calm|bright|ambient|lofi|bounce -o m.wav` (`--bpm` overrides the mood's tempo).
+Generated music: `node scripts/make_music.js -d 45 --mood calm|bright|ambient|lofi|bounce|steps -o m.wav` (`--bpm` overrides the mood's tempo).
 
 ## Scenario format
 
