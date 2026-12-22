@@ -6,7 +6,9 @@ const fs = require('fs');
 
 const SR = 44100;
 const TAU = 2 * Math.PI;
-const note = (m) => 440 * 2 ** ((m - 69) / 12);
+// MIDI note to Hz, as a table because it is read several times per sample
+const NOTES = Float64Array.from({ length: 128 }, (_, m) => 440 * 2 ** ((m - 69) / 12));
+const note = (m) => NOTES[m];
 
 // Instruments: f in Hz, t seconds since the note began, d the note's length.
 // pad: three slightly detuned sines plus a quiet octave
