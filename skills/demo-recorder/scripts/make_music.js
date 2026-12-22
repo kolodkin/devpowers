@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Generate soft, royalty-free background music as a WAV.
 //
-//   node make_music.js -d 45 -o music.wav [--mood calm|bright|ambient|lofi] [--bpm 92]
+//   node make_music.js -d 45 -o music.wav [--mood calm|bright|ambient|lofi|bounce] [--bpm 92]
 const fs = require('fs');
 
 const SR = 44100;
@@ -17,6 +17,7 @@ const epiano = (f, t, d) => Math.min(1, t / 0.01, (d - t) / 0.1) * Math.exp(-t /
   (Math.sin(TAU * f * t + 0.8 * Math.exp(-t / 0.3) * Math.sin(TAU * 2 * f * t)) + 0.3 * Math.sin(TAU * f * 1.004 * t)) / 1.3;
 const bass = (f, t, d) => Math.min(1, t / 0.005, (d - t) / 0.03) * Math.exp(-t / 0.5) *
   (Math.sin(TAU * f * t) + 0.3 * Math.sin(TAU * 2 * f * t));
+const marimba = (f, t) => Math.exp(-t / 0.16) * (Math.sin(TAU * f * t) + 0.35 * Math.exp(-t / 0.03) * Math.sin(TAU * 4 * f * t));
 const kick = (t) => Math.exp(-t / 0.12) * Math.sin(TAU * (45 * t + 3 * (1 - Math.exp(-t / 0.04)))); // 120 Hz sweeping to 45
 const hat = (t) => Math.exp(-t / 0.025) * (Math.random() - Math.random());
 
@@ -24,12 +25,18 @@ const hat = (t) => Math.exp(-t / 0.025) * (Math.random() - Math.random());
 const at = (t, s, d, fn) => (t >= s && t < s + d ? fn(t - s, d) : 0);
 const sum = (xs, fn) => xs.reduce((acc, x) => acc + fn(x), 0);
 
+// shorthands for drum moods: an electric-piano chord, a bass note, one drum sound on several beats
+const ep = (ch, t, s, d, g) => g * sum(ch, (m) => at(t, s, d, (u, dd) => epiano(note(m), u, dd)));
+const bs = (m, t, s, d, g) => g * at(t, s, d, (u, dd) => bass(note(m), u, dd));
+const hits = (t, q, beats, len, g, fn) => g * sum(beats, (b) => at(t, b * q, len * q, fn));
+
 // warm chord with a soft 8th-note pulse on the root, two octaves up
 const padPulse = (ch, t, q) => 0.8 * sum(ch, (m) => pad(note(m), t)) / ch.length +
   0.18 * Math.exp(-(t % (q / 2)) / 0.09) * Math.sin(TAU * note(ch[0] + 24) * t);
 
 // A mood is MIDI chords, one per bar, and bar(chord, t, q, barIndex): the bar's sound at t seconds in,
 // q being one beat. Bars overlap by `over` seconds and fade in and out over `fade` (0 = hard edges, for drums).
+// `drive` squashes drum peaks so the rest of the mix comes up; without it drum moods play far quieter than pads.
 const MOODS = {
   // I–vi–IV–V style, voiced low and open
   calm: { chords: [[48, 55, 64, 71], [45, 52, 60, 67], [41, 48, 57, 64], [43, 50, 59, 62]], bar: padPulse },
@@ -44,13 +51,24 @@ const MOODS = {
   // jazzy electric-piano chords, lazy kick, soft late hats
   lofi: {
     chords: [[50, 57, 60, 64, 65], [43, 53, 57, 59, 64], [48, 55, 59, 62, 64], [45, 52, 55, 59, 60]],
-    bpm: 74, over: 0, fade: 0, lowpass: 0.25,
+    bpm: 74, over: 0, fade: 0, lowpass: 0.25, drive: 3,
     bar: (ch, t, q) => 0.2 * sum(ch, (m) => at(t, 0, 2.4 * q, (u, d) => epiano(note(m), u, d))) +
       0.15 * sum(ch.slice(1), (m) => at(t, 2.5 * q, 1.5 * q, (u, d) => epiano(note(m), u, d))) +
       0.6 * at(t, 0, 2 * q, (u, d) => bass(note(ch[0] - 12), u, d)) +
       0.9 * at(t, 0, q, kick) + 0.7 * at(t, 2.5 * q, q, kick) +
       0.12 * sum([0.58, 1.58, 2.58, 3.58], (b) => at(t, b * q, 0.3 * q, hat)) +
       0.2 * sum([1, 3], (b) => at(t, b * q, 0.3 * q, hat)),
+  },
+  // marimba skipping in 3-3-2 over a held chord, shaker, soft kick
+  bounce: {
+    chords: [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59]],
+    bpm: 112, over: 0, fade: 0, lowpass: 0.5, drive: 3,
+    bar: (ch, t, q) => ep(ch, t, 0, 4 * q, 0.1) +
+      0.3 * sum([[0, 2], [0.75, 3], [1.5, 1], [2.5, 3], [3.25, 2]], ([b, n]) => at(t, b * q, q, (u) => marimba(note(ch[n] + 12), u))) +
+      bs(ch[0] - 12, t, 0, 1.5 * q, 0.55) + bs(ch[0] - 12, t, 2.5 * q, q, 0.45) +
+      hits(t, q, [0, 2], 1, 0.7, kick) + hits(t, q, [3.5], 0.5, 0.4, kick) +
+      hits(t, q, [0, 0.25, 0.75, 1, 1.25, 1.75, 2, 2.25, 2.75, 3, 3.25, 3.75], 0.2, 0.04, hat) +
+      hits(t, q, [0.5, 1.5, 2.5, 3.5], 0.2, 0.09, hat),
   },
 };
 
@@ -96,7 +114,8 @@ function makeMusic({ duration = 30, output = 'music.wav', mood = 'calm', bpm = M
   pcm.writeUInt16LE(16, 34);
   pcm.write('data', 36);
   pcm.writeUInt32LE(total * 4, 40);
-  const sample = (k) => Math.round((out[(k + total) % total] / peak) * 0.8 * 32767);
+  const shape = m.drive ? (x) => Math.tanh(m.drive * x) / Math.tanh(m.drive) : (x) => x;
+  const sample = (k) => Math.round(shape(out[(k + total) % total] / peak) * 0.8 * 32767);
   for (let k = 0; k < total; k++) {
     pcm.writeInt16LE(sample(k), 44 + k * 4);
     pcm.writeInt16LE(sample(k - delay), 46 + k * 4);

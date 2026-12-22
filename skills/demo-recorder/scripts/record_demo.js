@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Record a short demo video from a scenario (YAML or JSON) using Playwright.
 //
-//   node record_demo.js scenario.yaml -o demo.mp4 [--music calm|bright|ambient|lofi|track.mp3 | --no-music]
+//   node record_demo.js scenario.yaml -o demo.mp4 [--music calm|bright|ambient|lofi|bounce|track.mp3 | --no-music]
 //                       [--volume 0.35] [--speed 1.3] [--gif]
 //
 // SKILL.md lists every scene and step type.
