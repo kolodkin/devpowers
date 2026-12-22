@@ -37,7 +37,8 @@ const hits = (t, q, beats, len, g, fn) => g * sum(beats, (b) => at(t, b * q, len
 const padPulse = (ch, t, q) => 0.8 * sum(ch, (m) => pad(note(m), t)) / ch.length +
   0.18 * Math.exp(-(t % (q / 2)) / 0.09) * Math.sin(TAU * note(ch[0] + 24) * t);
 
-// drums need hard bar edges, and `drive` squashes their peaks so the rest of the mix is not left quiet
+// drums need hard bar edges, and `drive` squashes their peaks so the rest of the mix is not left quiet.
+// Bass, kick and drive are tuned so every mood is about as loud as calm, on headphones and on small speakers.
 const DRUMS = { over: 0, fade: 0, drive: 3 };
 // the marimba line of `steps`, per bar: [beat, MIDI note]
 const STEPS_TUNE = [[[0, 76], [1.5, 72], [2.5, 74]], [[0, 77], [1.5, 74], [3, 72]], [[0, 74], [1, 71], [2.5, 67]], [[0, 72], [1.5, 76], [2.5, 79]]];
@@ -50,7 +51,7 @@ const MOODS = {
   bright: { chords: [[50, 57, 66, 69], [47, 54, 62, 66], [43, 50, 59, 62], [45, 52, 61, 64]], bar: padPulse },
   // slow evolving pad over a sub octave, sparse bells, no rhythm
   ambient: {
-    chords: [[41, 48, 57, 64], [45, 52, 60, 67], [48, 55, 64, 71], [40, 47, 55, 62]], bpm: 60, over: 1, fade: 0.5,
+    chords: [[41, 48, 57, 64], [45, 52, 60, 67], [48, 55, 64, 71], [40, 47, 55, 62]], bpm: 60, over: 1, fade: 1,
     bar: (ch, t, q, i) => 0.8 * sum(ch, (m) => pad(note(m), t)) / ch.length + 0.25 * pad(note(ch[0] - 12), t) +
       0.12 * at(t, q, 9, (u) => bell(note(ch[3] + 12), u)) +
       0.07 * at(t, (2.5 + (i % 2)) * q, 9, (u) => bell(note(ch[2] + 24), u)),
@@ -60,28 +61,28 @@ const MOODS = {
     chords: [[50, 57, 60, 64, 65], [43, 53, 57, 59, 64], [48, 55, 59, 62, 64], [45, 52, 55, 59, 60]],
     ...DRUMS, bpm: 74, lowpass: 0.25,
     bar: (ch, t, q) => ep(ch, t, 0, 2.4 * q, 0.2) + ep(ch.slice(1), t, 2.5 * q, 1.5 * q, 0.15) +
-      bs(ch[0] - 12, t, 0, 2 * q, 0.6) + 0.9 * at(t, 0, q, kick) + 0.7 * at(t, 2.5 * q, q, kick) +
+      bs(ch[0] - 12, t, 0, 2 * q, 0.3) + 0.63 * at(t, 0, q, kick) + 0.49 * at(t, 2.5 * q, q, kick) +
       hits(t, q, [0.58, 1.58, 2.58, 3.58], 0.3, 0.12, hat) + hits(t, q, [1, 3], 0.3, 0.2, hat),
   },
   // marimba skipping in 3-3-2 over a held chord, shaker, soft kick
   bounce: {
     chords: [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59]],
-    ...DRUMS, bpm: 112, lowpass: 0.5,
+    ...DRUMS, drive: 2.3, bpm: 112, lowpass: 0.5,
     bar: (ch, t, q) => ep(ch, t, 0, 4 * q, 0.1) +
       0.3 * sum([[0, 2], [0.75, 3], [1.5, 1], [2.5, 3], [3.25, 2]], ([b, n]) => at(t, b * q, q, (u) => marimba(note(ch[n] + 12), u))) +
-      bs(ch[0] - 12, t, 0, 1.5 * q, 0.55) + bs(ch[0] - 12, t, 2.5 * q, q, 0.45) +
-      hits(t, q, [0, 2], 1, 0.7, kick) + hits(t, q, [3.5], 0.5, 0.4, kick) +
+      bs(ch[0] - 12, t, 0, 1.5 * q, 0.28) + bs(ch[0] - 12, t, 2.5 * q, q, 0.22) +
+      hits(t, q, [0, 2], 1, 0.49, kick) + hits(t, q, [3.5], 0.5, 0.28, kick) +
       hits(t, q, [0, 0.25, 0.75, 1, 1.25, 1.75, 2, 2.25, 2.75, 3, 3.25, 3.75], 0.2, 0.04, hat) +
       hits(t, q, [0.5, 1.5, 2.5, 3.5], 0.2, 0.09, hat),
   },
   // walking bass, offbeat electric-piano chords, a marimba tune on top
   steps: {
     chords: [[45, 52, 55, 60], [50, 53, 57, 60], [43, 50, 55, 59], [48, 52, 55, 59]],
-    ...DRUMS, bpm: 116, lowpass: 0.45,
+    ...DRUMS, drive: 2, bpm: 116, lowpass: 0.45,
     bar: (ch, t, q, i) => sum([0.5, 1.5, 2.5, 3.5], (b) => ep(ch, t, b * q, 0.35 * q, 0.14)) +
-      [ch[0], ch[1], ch[2], ch[1]].reduce((acc, n, b) => acc + bs(n - 12, t, b * q, q, b ? 0.5 : 0.55), 0) +
+      [ch[0], ch[1], ch[2], ch[1]].reduce((acc, n, b) => acc + bs(n - 12, t, b * q, q, b ? 0.18 : 0.19), 0) +
       0.28 * sum(STEPS_TUNE[i % 4], ([b, n]) => at(t, b * q, q, (u) => marimba(note(n), u))) +
-      hits(t, q, [0, 2], 1, 0.7, kick) + hits(t, q, [1, 3], 0.5, 0.12, snap) +
+      hits(t, q, [0, 2], 1, 0.49, kick) + hits(t, q, [1, 3], 0.5, 0.12, snap) +
       hits(t, q, [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], 0.3, 0.06, hat),
   },
 };
