@@ -39,8 +39,8 @@ folders side by side.
   guide, architecture, designs, then any other.
 - **Doc link:** opens the raw Markdown with the statement highlighted, from
   its marker to the next marker or heading.
-- **Test link:** one per marker, highlighting the marker line only, since a
-  test's end is per-language.
+- **Test links:** grouped by file, one per marker, highlighting the marker
+  line only, since a test's end is per-language.
 - **no test** marks an ID that no test file names (by path, as in
   `vmodel-diff`). A marker in other source is still linked, but is support,
   not proof.

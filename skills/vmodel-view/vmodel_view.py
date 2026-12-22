@@ -14,6 +14,7 @@ import html
 import string
 import subprocess
 import sys
+from itertools import groupby
 from pathlib import Path
 from urllib.parse import quote
 
@@ -58,7 +59,7 @@ def spans(path: str, text: str, docs_root: str) -> list[tuple[str, Span]]:
 def link(blob: str, span: Span, label: str) -> str:
     """A GitHub link that highlights the span; `plain=1` shows a doc's source instead of the rendered page.
 
-    >>> link("https://github.com/o/r/blob/abc/", ("docs/a b.md", 3, 5), "doc")
+    >>> link("https://github.com/o/r/blob/abc/", ("docs/a b.md", 3, 5), "doc ")
     '<a href="https://github.com/o/r/blob/abc/docs/a%20b.md?plain=1#L3-L5" target="_blank" rel="noopener">doc L3-5</a>'
     """
     path, a, b = span
@@ -66,7 +67,7 @@ def link(blob: str, span: Span, label: str) -> str:
     to, short = (f"-L{b}", f"-{b}") if b > a else ("", "")
     return (
         f'<a href="{html.escape(blob + quote(path))}{plain}#L{a}{to}" target="_blank" rel="noopener">'
-        f"{html.escape(label)} L{a}{short}</a>"
+        f"{html.escape(label)}L{a}{short}</a>"
     )
 
 
@@ -79,8 +80,12 @@ def page(found: list[tuple[str, Span]], repo_url: str, ref: str, sha: str) -> st
     proved = {i for i, ss in tests.items() if any(TEST_PATH.search(s[0]) for s in ss)}
 
     def row(i: str) -> str:
-        doc = " ".join(link(blob, s, "doc") for s in docs.get(i, [])) or "<em>no doc</em>"
-        named = [link(blob, s, s[0]) for s in tests.get(i, [])]
+        doc = " ".join(link(blob, s, "doc ") for s in docs.get(i, [])) or "<em>no doc</em>"
+        # one line per file: its path on the first link, then the other lines
+        named = [
+            "<div>" + ", ".join(link(blob, s, "" if n else f"{path} ") for n, s in enumerate(ss)) + "</div>"
+            for path, ss in groupby(tests.get(i, []), key=lambda s: s[0])
+        ]
         if i not in proved:  # a marker outside the tests is support, not proof (devpowers:vmodel)
             named.append("<em>no test</em>")
         return f"<li><code>{html.escape(i)}</code><span>{doc}</span><span>{' '.join(named)}</span></li>"
