@@ -23,7 +23,25 @@ folders side by side.
      --out .vmodel-view/index.html
    ```
 
-   Pass `--docs-root DIR` when the docs root is not `docs`.
+   - Pass `--docs-root DIR` when the docs root is not `docs`.
+   - To show parametrized cases, first have each test framework the repo uses
+     list its tests, on a clean tree, with the project's own command and
+     dependencies installed. Listing loads the test files but runs no test.
+     Then add `--tests FILE` per list. If a list fails, build without it: only
+     its cases are missing.
+
+     ```bash
+     mkdir -p .vmodel-view
+     # pytest, from the repo root
+     uv run pytest --collect-only -q > .vmodel-view/pytest.txt
+     # Playwright
+     npx playwright test --list --reporter=json > .vmodel-view/playwright.json
+     # Vitest, from its package folder
+     npx vitest list --json --includeTaskLocation > "$(git rev-parse --show-toplevel)/.vmodel-view/vitest.json"
+     ```
+
+     Another framework: add its name pattern to `TEST` and its list format to
+     `collected`, each with a doctest, when a repo first needs it.
 
 3. Publish it with the claude-artifacts `publish_files` tool, the file
    `.vmodel-view/index.html` served as `index.html`: title
@@ -46,6 +64,8 @@ folders side by side.
   marker, each linked to its own line.
 - Names come from pytest and Jest, Vitest or Playwright tests; any other test
   shows its marker's line number.
+- A parametrized test is one line: its name is the promise, `${...}`
+  included. With `--tests`, its cases fold open under it.
 - **no test** marks an ID that no test file names (by path, as in
   `vmodel-diff`). A marker in other source is still linked, but is support,
   not proof.

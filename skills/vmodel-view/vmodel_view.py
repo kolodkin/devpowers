@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import argparse
 import html
+import json
+import os
 import re
 import string
 import subprocess
@@ -142,6 +144,52 @@ def untagged(path: str, text: str, tagged: set[int]) -> list[Span]:
     return out
 
 
+Cases = dict[tuple[str, "int | str"], list[str]]  # (path, line or pytest function) -> cases
+
+
+def collected(text: str, top: str) -> Cases:
+    r"""Each test's cases, from the framework's own discovery; `top` is the repo's absolute path.
+
+    pytest --collect-only -q:
+
+    >>> collected("tests/a.py::T::test_x[a::b-[1]]\ntests/a.py::T::test_x[c]\ntests/a.py::test_y\n\n3 tests collected in 1s", "/r")
+    {('tests/a.py', 'test_x'): ['a::b-[1]', 'c'], ('tests/a.py', 'test_y'): []}
+
+    playwright test --list --reporter=json, where a second browser repeats the titles:
+
+    >>> spec = '{"title": "%s", "file": "a.spec.ts", "line": 3}'
+    >>> collected('{"config": {"rootDir": "/r/e2e"}, "suites": [{"suites": [{"specs": [%s, %s, %s]}]}]}' % (spec % "x [1]", spec % "x [2]", spec % "x [1]"), "/r")
+    {('e2e/a.spec.ts', 3): ['x [1]', 'x [2]']}
+
+    vitest list --json --includeTaskLocation:
+
+    >>> collected('[{"name": "run > x", "file": "/r/web/a.test.ts", "location": {"line": 4}}]', "/r")
+    {('web/a.test.ts', 4): ['run > x']}
+    """
+    # shortcut: same-named pytest tests in two classes of a file share their cases, key by class if that misleads
+    out: Cases = {}
+    if text.lstrip()[:1] in ("{", "["):
+        data = json.loads(text)
+        if isinstance(data, list):
+            tests = [(t["file"], t["location"]["line"], t["name"]) for t in data]
+        else:
+            tests, suites = [], list(data["suites"])
+            for suite in suites:  # grows while walked: suites nest
+                suites += suite.get("suites", [])
+                tests += [(os.path.join(data["config"]["rootDir"], t["file"]), t["line"], t["title"]) for t in suite.get("specs", [])]
+        for file, line, title in tests:
+            titles = out.setdefault((os.path.relpath(file, top), line), [])
+            if title not in titles:
+                titles.append(title)
+        return out
+    for line in text.splitlines():
+        path, sep, rest = line.partition(".py::")
+        if sep:
+            name, param, case = rest.partition("[")
+            out.setdefault((path + ".py", name.split("::")[-1]), []).extend([case[:-1]] if param else [])
+    return out
+
+
 def link(blob: str, span: Span) -> str:
     """A GitHub link that highlights the span; `plain=1` shows a doc's source instead of the rendered page.
 
@@ -154,7 +202,7 @@ def link(blob: str, span: Span) -> str:
     return f'<a href="{html.escape(blob + quote(path))}{plain}#L{a}{to}" target="_blank" rel="noopener">{html.escape(label)}</a>'
 
 
-def page(found: list[tuple[str, Span]], loose: list[Span], repo_url: str, ref: str, sha: str) -> str:
+def page(found: list[tuple[str, Span]], loose: list[Span], cases: Cases, repo_url: str, ref: str, sha: str) -> str:
     blob = f"{repo_url.rstrip('/')}/blob/{sha}/"
     docs: dict[str, list[Span]] = {}
     tests: dict[str, list[Span]] = {}
@@ -162,10 +210,18 @@ def page(found: list[tuple[str, Span]], loose: list[Span], repo_url: str, ref: s
         (docs if s[0].endswith(".md") else tests).setdefault(i, []).append(s)
     proved = {i for i, ss in tests.items() if any(TEST_PATH.search(s[0]) for s in ss)}
 
+    def item(s: Span) -> str:
+        ids = cases.get((s[0], "test_" + s[3].replace(" ", "_")), [])
+        titles = cases.get((s[0], s[2]), [])
+        if titles and not s[3].endswith(titles[0].split(" > ")[-1]):  # else a plain test, listed under its own title
+            ids = titles
+        fold = f"<details><summary>{len(ids)} case{'s' * (len(ids) > 1)}</summary><ul>{''.join(f'<li>{html.escape(c)}</li>' for c in ids)}</ul></details>"
+        return f"<li>{link(blob, s)}{fold if ids else ''}</li>"
+
     def by_file(ss: list[Span]) -> list[tuple[str, int, str]]:
         """(path, how many, their links as a list) per file."""
         files = [(path, list(g)) for path, g in groupby(ss, key=lambda s: s[0])]
-        return [(path, len(g), "<ul>" + "".join(f"<li>{link(blob, s)}</li>" for s in g) + "</ul>") for path, g in files]
+        return [(path, len(g), f"<ul>{''.join(map(item, g))}</ul>") for path, g in files]
 
     def row(i: str) -> str:
         doc = " ".join(link(blob, s) for s in docs.get(i, [])) or "<em>no doc</em>"
@@ -200,6 +256,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Write an HTML page of every topic (req: marker) and its tests, by layer.")
     ap.add_argument("--repo-url", required=True, help="https://github.com/OWNER/REPO")
     ap.add_argument("--docs-root", default="docs", help="a requirement ID is the page's path under it")
+    ap.add_argument("--tests", type=Path, action="append", default=[], help="a framework's list of tests, to show parametrized cases; repeatable")
     ap.add_argument("--out", default=".vmodel-view/index.html")
     a = ap.parse_args()
     sha = git("rev-parse", "HEAD").strip()
@@ -217,9 +274,16 @@ def main() -> None:
         found += here
         if path in code:
             loose += untagged(path, text, {s[2] for _, s in here})
+    cases: Cases = {}
+    top = git("rev-parse", "--show-toplevel").strip()
+    for listing in a.tests:
+        new = collected(listing.read_text(encoding="utf-8"), top)
+        cases |= new
+        if not new or {path for path, _ in new} - marked - code:
+            print(f"warning: {listing} lists no tests, or files not at HEAD", file=sys.stderr)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(page(found, loose, a.repo_url, git("branch", "--show-current").strip() or sha[:7], sha), encoding="utf-8")
+    out.write_text(page(found, loose, cases, a.repo_url, git("branch", "--show-current").strip() or sha[:7], sha), encoding="utf-8")
     print(f"{out}: {len({i for i, _ in found})} topics, {len(loose)} tests with no topic")
 
 
