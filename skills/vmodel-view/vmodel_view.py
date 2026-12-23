@@ -1,10 +1,11 @@
-"""Write one HTML page listing every topic (`req:` marker) at HEAD by layer, with its doc and the names of its tests.
+"""List every topic (`req:` marker) by layer, with its doc and the names of its tests, as HTML or Markdown.
 
 See SKILL.md beside this file — "How the page behaves".
 
-    python3 vmodel_view.py --repo-url https://github.com/OWNER/REPO --out .vmodel-view/index.html
+    python3 vmodel_view.py --html --repo-url https://github.com/OWNER/REPO
+    python3 vmodel_view.py --md
 
-Fills `template.html` via `string.Template`; markers are parsed by the vmodel-diff skill.
+The HTML fills `template.html` via `string.Template`; markers are parsed by the vmodel-diff skill.
 """
 
 from __future__ import annotations
@@ -40,6 +41,10 @@ TEST = re.compile(r"\s*(?:(?:async )?def test_(?P<py>\w+)|(?:(?:test|it)\b(?!\.(
 
 
 NAMED = re.compile(r"\.(py|[cm]?[jt]sx?)$")  # the languages TEST reads
+
+
+def is_code(path: str) -> bool:
+    return bool(TEST_PATH.search(path) and NAMED.search(path))
 
 
 def indent(line: str) -> int:
@@ -190,6 +195,44 @@ def collected(text: str, top: str) -> Cases:
     return out
 
 
+def case_ids(cases: Cases, s: Span) -> list[str]:
+    titles = cases.get((s[0], s[2]), [])
+    if titles and not s[3].endswith(titles[0].split(" > ")[-1]):  # else a plain test, listed under its own title
+        return titles
+    return cases.get((s[0], "test_" + s[3].replace(" ", "_")), [])
+
+
+def by_file(ss: list[Span]) -> list[tuple[str, list[Span]]]:
+    return [(path, list(g)) for path, g in groupby(ss, key=lambda s: s[0])]
+
+
+class View:
+    """What both formats show: sections of topics, each with its doc and tests, then the tests with no topic."""
+
+    def __init__(self, found: list[tuple[str, Span]], loose: list[Span]) -> None:
+        self.docs: dict[str, list[Span]] = {}
+        self.tests: dict[str, list[Span]] = {}
+        self.loose = loose
+        for i, s in found:
+            (self.docs if s[0].endswith(".md") else self.tests).setdefault(i, []).append(s)
+        # a marker outside the tests is support, not proof (devpowers:vmodel)
+        self.proved = {i for i, ss in self.tests.items() if any(TEST_PATH.search(s[0]) for s in ss)}
+        layers: dict[str, list[str]] = {}
+        for i in sorted(self.docs):
+            layers.setdefault(i.split("/")[0], []).append(i)
+        order = sorted(layers, key=lambda x: (LAYERS.index(x) if x in LAYERS else len(LAYERS), x))
+        self.sections = [(x.replace("_", " ").capitalize(), layers[x]) for x in order]
+        if orphans := sorted(self.tests.keys() - self.docs.keys()):
+            self.sections.append(("Named by a test, missing from the docs", orphans))
+        self.counts = {
+            "total": len(self.docs), "tests": len({s for ss in self.tests.values() for s in ss}),
+            "untested": len(self.docs.keys() - self.proved), "loose": len(loose),
+        }
+
+
+LOOSE_NOTE = "No marker names a topic for these. Unit tests carry none by design."
+
+
 def link(blob: str, span: Span) -> str:
     """A GitHub link that highlights the span; `plain=1` shows a doc's source instead of the rendered page.
 
@@ -202,88 +245,161 @@ def link(blob: str, span: Span) -> str:
     return f'<a href="{html.escape(blob + quote(path))}{plain}#L{a}{to}" target="_blank" rel="noopener">{html.escape(label)}</a>'
 
 
-def page(found: list[tuple[str, Span]], loose: list[Span], cases: Cases, repo_url: str, ref: str, sha: str) -> str:
+def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
     blob = f"{repo_url.rstrip('/')}/blob/{sha}/"
-    docs: dict[str, list[Span]] = {}
-    tests: dict[str, list[Span]] = {}
-    for i, s in found:
-        (docs if s[0].endswith(".md") else tests).setdefault(i, []).append(s)
-    proved = {i for i, ss in tests.items() if any(TEST_PATH.search(s[0]) for s in ss)}
 
-    def item(s: Span) -> str:
-        ids = cases.get((s[0], "test_" + s[3].replace(" ", "_")), [])
-        titles = cases.get((s[0], s[2]), [])
-        if titles and not s[3].endswith(titles[0].split(" > ")[-1]):  # else a plain test, listed under its own title
-            ids = titles
-        fold = f"<details><summary>{len(ids)} case{'s' * (len(ids) > 1)}</summary><ul>{''.join(f'<li>{html.escape(c)}</li>' for c in ids)}</ul></details>"
-        return f"<li>{link(blob, s)}{fold if ids else ''}</li>"
-
-    def by_file(ss: list[Span]) -> list[tuple[str, int, str]]:
-        """(path, how many, their links as a list) per file."""
-        files = [(path, list(g)) for path, g in groupby(ss, key=lambda s: s[0])]
-        return [(path, len(g), f"<ul>{''.join(map(item, g))}</ul>") for path, g in files]
+    def items(ss: list[Span]) -> str:
+        out = ""
+        for s in ss:
+            ids = case_ids(cases, s)
+            fold = f"<details><summary>{len(ids)} case{'s' * (len(ids) > 1)}</summary><ul>{''.join(f'<li>{html.escape(c)}</li>' for c in ids)}</ul></details>"
+            out += f"<li>{link(blob, s)}{fold if ids else ''}</li>"
+        return f"<ul>{out}</ul>"
 
     def row(i: str) -> str:
-        doc = " ".join(link(blob, s) for s in docs.get(i, [])) or "<em>no doc</em>"
-        named = [f"<h3>{html.escape(path)}</h3>{ul}" for path, _, ul in by_file(tests.get(i, []))]
-        if i not in proved:  # a marker outside the tests is support, not proof (devpowers:vmodel)
+        doc = " ".join(link(blob, s) for s in v.docs.get(i, [])) or "<em>no doc</em>"
+        named = [f"<h3>{html.escape(path)}</h3>{items(ss)}" for path, ss in by_file(v.tests.get(i, []))]
+        if i not in v.proved:
             named.append("<em>no test</em>")
         return f"<article><div><code>{html.escape(i)}</code> {doc}</div><div>{''.join(named)}</div></article>"
 
-    def section(title: str, ids: list[str]) -> str:
-        return f'<section><h2>{html.escape(title)} <small>{len(ids)}</small></h2>{"".join(map(row, ids))}</section>'
-
-    layers: dict[str, list[str]] = {}
-    for i in sorted(docs):
-        layers.setdefault(i.split("/")[0], []).append(i)
-    order = sorted(layers, key=lambda x: (LAYERS.index(x) if x in LAYERS else len(LAYERS), x))
-    body = "".join(section(x.replace("_", " ").capitalize(), layers[x]) for x in order)
-    if orphans := sorted(tests.keys() - docs.keys()):
-        body += section("Named by a test, missing from the docs", orphans)
-    if loose:
-        body += f'<section><h2>Tests with no topic <small>{len(loose)}</small></h2><p>No marker names a topic for these. Unit tests carry none by design.</p>' + "".join(
-            f'<article data-n="{n}"><div><code>{html.escape(path)}</code></div><div>{ul}</div></article>' for path, n, ul in by_file(loose)
+    body = "".join(
+        f'<section><h2>{html.escape(title)} <small>{len(ids)}</small></h2>{"".join(map(row, ids))}</section>' for title, ids in v.sections
+    )
+    if v.loose:
+        body += f'<section><h2>Tests with no topic <small>{len(v.loose)}</small></h2><p>{LOOSE_NOTE}</p>' + "".join(
+            f'<article data-n="{len(ss)}"><div><code>{html.escape(path)}</code></div><div>{items(ss)}</div></article>' for path, ss in by_file(v.loose)
         ) + "</section>"
     return string.Template(TEMPLATE.read_text(encoding="utf-8")).substitute(
-        repo=html.escape(repo_url.rstrip("/").rsplit("/", 1)[-1]), ref=html.escape(ref), sha=sha[:7],
+        v.counts, repo=html.escape(repo_url.rstrip("/").rsplit("/", 1)[-1]), ref=html.escape(ref), sha=sha[:7],
         commit_url=html.escape(f"{repo_url.rstrip('/')}/commit/{sha}"),
-        total=len(docs), tests=len({s for ss in tests.values() for s in ss}), untested=len(docs.keys() - proved), loose=len(loose),
         body=body or "<p>No req: markers found.</p>",
     )
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description="Write an HTML page of every topic (req: marker) and its tests, by layer.")
-    ap.add_argument("--repo-url", required=True, help="https://github.com/OWNER/REPO")
-    ap.add_argument("--docs-root", default="docs", help="a requirement ID is the page's path under it")
-    ap.add_argument("--tests", type=Path, action="append", default=[], help="a framework's list of tests, to show parametrized cases; repeatable")
-    ap.add_argument("--out", default=".vmodel-view/index.html")
-    a = ap.parse_args()
-    sha = git("rev-parse", "HEAD").strip()
-    if not git("branch", "-r", "--contains", sha).strip():
-        print(f"warning: {sha[:7]} is on no remote branch, so its links will 404 until it is pushed", file=sys.stderr)
-    grep = subprocess.run(["git", "grep", "-zlI", "--full-name", "req:", sha, "--", ":/"], capture_output=True, text=True)
+def md_text(text: str) -> str:
+    r"""Text that Markdown shows as written; `$` opens math in some previews.
+
+    >>> md_text("saved [${c.id}] as a_b <x>")
+    'saved \\[\\${c.id}\\] as a\\_b \\<x\\>'
+    """
+    return re.sub(r"([\\`*_\[\]<>~|&$])", r"\\\1", text)
+
+
+def markdown(v: View, cases: Cases, repo: str, up: str) -> str:
+    r"""The same view as Markdown; `up` leads from its folder to the repo root, so the links are relative.
+
+    >>> v = View([("r/a/x", ("docs/r/a.md", 1, 2, "doc L1-2")), ("r/a/x", ("tests/a.py", 4, 5, "it works"))], [("tests/a.py", 9, 9, "z")])
+    >>> print(markdown(v, {("tests/a.py", "test_it_works"): ["q[1]"]}, "app", ""))
+    # V-model view of app
+    <BLANKLINE>
+    1 topics and 1 tests, 0 topics without a test and 1 tests with no topic.
+    <BLANKLINE>
+    ## R (1)
+    <BLANKLINE>
+    ### `r/a/x`
+    <BLANKLINE>
+    [doc L1-2](docs/r/a.md#L1-L2)
+    <BLANKLINE>
+    - `tests/a.py`
+      - [it works](tests/a.py#L4-L5)
+        - q\[1\]
+    <BLANKLINE>
+    ## Tests with no topic (1)
+    <BLANKLINE>
+    No marker names a topic for these. Unit tests carry none by design.
+    <BLANKLINE>
+    - `tests/a.py`
+      - [z](tests/a.py#L9)
+    <BLANKLINE>
+    """
+
+    def to(s: Span) -> str:
+        path, a, b, label = s
+        return f"[{md_text(label)}]({quote(up + path)}#L{a}{f'-L{b}' if b > a else ''})"
+
+    def items(ss: list[Span]) -> list[str]:
+        out = []
+        for path, group in by_file(ss):
+            out.append(f"- `{path}`")
+            for s in group:
+                out += [f"  - {to(s)}", *(f"    - {md_text(c)}" for c in case_ids(cases, s))]
+        return out
+
+    n = v.counts
+    out = [
+        f"# V-model view of {md_text(repo)}", "",
+        f"{n['total']} topics and {n['tests']} tests, {n['untested']} topics without a test and {n['loose']} tests with no topic.", "",
+    ]
+    for title, ids in v.sections:
+        out += [f"## {title} ({len(ids)})", ""]
+        for i in ids:
+            out += [f"### `{i}`", "", " ".join(map(to, v.docs.get(i, []))) or "**no doc**", ""]
+            out += items(v.tests.get(i, [])) + ["- **no test**"] * (i not in v.proved) + [""]
+    if v.loose:
+        out += [f"## Tests with no topic ({len(v.loose)})", "", LOOSE_NOTE, "", *items(v.loose), ""]
+    return "\n".join(out)
+
+
+def read_repo(top: str, sha: str | None) -> dict[str, str]:
+    """Text of each file with a marker or readable tests: at commit `sha`, or as on disk, new files included."""
+    where = ["req:", sha] if sha else ["--untracked", "req:"]
+    grep = subprocess.run(["git", "-C", top, "grep", "-zlI", *where], capture_output=True, text=True)
     if grep.returncode > 1:  # 1 is "no match"
         sys.exit(grep.stderr)
-    marked = {obj.split(":", 1)[1] for obj in grep.stdout.split("\0")[:-1]}
-    code = {p for p in git("ls-tree", "-rz", "--name-only", "--full-tree", sha).split("\0") if TEST_PATH.search(p) and NAMED.search(p)}
+    marked = {name.removeprefix(f"{sha}:") for name in grep.stdout.split("\0")[:-1]}
+    listing = ["ls-tree", "-rz", "--name-only", sha] if sha else ["ls-files", "-coz", "--exclude-standard"]
+    named = {p for p in git("-C", top, *listing).split("\0") if is_code(p)}
+    out = {}
+    for path in sorted(marked | named):
+        if sha:
+            data = subprocess.run(["git", "show", f"{sha}:{path}"], check=True, capture_output=True).stdout
+        elif (file := Path(top, path)).is_file():  # git still lists a file deleted on disk
+            data = file.read_bytes()
+        else:
+            continue
+        out[path] = data.decode("utf-8", "replace")
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="List every topic (req: marker) and its tests, by layer.")
+    kind = ap.add_mutually_exclusive_group(required=True)
+    kind.add_argument("--html", action="store_true", help="a page of the pushed commit, linked to GitHub; needs --repo-url")
+    kind.add_argument("--md", action="store_true", help="a Markdown file of the working files, linked to them")
+    ap.add_argument("--repo-url", help="https://github.com/OWNER/REPO")
+    ap.add_argument("--docs-root", default="docs", help="a requirement ID is the page's path under it")
+    ap.add_argument("--tests", type=Path, action="append", default=[], help="a framework's list of tests, to show parametrized cases; repeatable")
+    ap.add_argument("--out", type=Path, help="default: .vmodel-view/index.html, or vmodel.md in the repo root")
+    a = ap.parse_args()
+    if a.html and not a.repo_url:
+        ap.error("--html needs --repo-url")
+    top = git("rev-parse", "--show-toplevel").strip()
+    sha = git("rev-parse", "HEAD").strip() if a.html else None
+    if sha and not git("branch", "-r", "--contains", sha).strip():
+        print(f"warning: {sha[:7]} is on no remote branch, so its links will 404 until it is pushed", file=sys.stderr)
+    files = read_repo(top, sha)
     found, loose = [], []
-    for path in sorted(marked | code):
-        text = subprocess.run(["git", "show", f"{sha}:{path}"], check=True, capture_output=True).stdout.decode("utf-8", "replace")
+    for path, text in files.items():
         here = spans(path, text, a.docs_root.strip("/"))
         found += here
-        if path in code:
+        if is_code(path):
             loose += untagged(path, text, {s[2] for _, s in here})
     cases: Cases = {}
-    top = git("rev-parse", "--show-toplevel").strip()
     for listing in a.tests:
         new = collected(listing.read_text(encoding="utf-8"), top)
         cases |= new
-        if not new or {path for path, _ in new} - marked - code:
-            print(f"warning: {listing} lists no tests, or files not at HEAD", file=sys.stderr)
-    out = Path(a.out)
+        if not new or {path for path, _ in new} - files.keys():
+            print(f"warning: {listing} lists no tests, or files not in the repo", file=sys.stderr)
+    view = View(found, loose)
+    out = a.out or (Path(".vmodel-view/index.html") if sha else Path(top, "vmodel.md"))
+    if sha:
+        text = page(view, cases, a.repo_url, git("branch", "--show-current").strip() or sha[:7], sha)
+    else:
+        up = os.path.relpath(top, out.resolve().parent)
+        text = markdown(view, cases, Path(top).name, "" if up == "." else up + "/")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(page(found, loose, cases, a.repo_url, git("branch", "--show-current").strip() or sha[:7], sha), encoding="utf-8")
+    out.write_text(text, encoding="utf-8")
     print(f"{out}: {len({i for i, _ in found})} topics, {len(loose)} tests with no topic")
 
 
