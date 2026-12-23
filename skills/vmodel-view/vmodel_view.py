@@ -25,7 +25,7 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vmodel-diff"))
 import networkx as nx  # noqa: E402
-from vmodel_diff import RANK, TEST_PATH, git, marks  # noqa: E402
+from vmodel_diff import PROMISE, PROMISE_MORE, RANK, TEST_PATH, git, marks, promise_id  # noqa: E402
 
 TEMPLATE = Path(__file__).with_name("template.html")
 LAYERS = [r.removeprefix("docs/") for r in RANK]
@@ -98,9 +98,6 @@ def named_tests(lines: list[str], mark: int) -> list[tuple[int, str]]:
     return out
 
 
-LINE = re.compile(r"\s*- \*\*([a-z0-9][a-z0-9 -]*(?:, [a-z0-9][a-z0-9 -]*)+):\*\*\s+(.*)")
-
-
 class Promise(NamedTuple):
     tags: list[str]
     text: str
@@ -114,21 +111,20 @@ def promises(path: str, text: str, docs_root: str) -> dict[str, Promise]:
     >>> promises("docs/arch/a.md", "- **run, next tick:** it runs\n  soon.\n- **Note, x:** no\n\n- **alone:** no", "docs")
     {'run/next-tick': Promise(tags=['run', 'next tick'], text='it runs soon.', layer='arch', span=('docs/arch/a.md', 1, 2, 'doc L1-2'))}
     """
-    # trial format, beside `req:` markers: a line needs two tags, which tells it from any other bold bullet
     if not path.endswith(".md") or not path.startswith(docs_root + "/"):
         return {}
     out: dict[str, Promise] = {}
     lines = text.splitlines()
     for n, line in enumerate(lines, 1):
-        if m := LINE.match(line):
+        if m := PROMISE.match(line):
             end = n
-            while end < len(lines) and re.match(r"\s+[^\s-]", lines[end]):
+            while end < len(lines) and PROMISE_MORE.match(lines[end]):
                 end += 1
             tags = m[1].split(", ")
             words = " ".join([m[2], *(x.strip() for x in lines[n:end])])
             words = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", words)  # a link is relative to its own page
             layer = path.removeprefix(docs_root + "/").split("/")[0]
-            out["/".join(tags).replace(" ", "-")] = Promise(tags, words, layer, (path, n, end, f"doc L{n}" + (f"-{end}" if end > n else "")))
+            out[promise_id(m[1])] = Promise(tags, words, layer, (path, n, end, f"doc L{n}" + (f"-{end}" if end > n else "")))
     return out
 
 
@@ -151,7 +147,8 @@ def spans(path: str, text: str, docs_root: str) -> list[tuple[str, Span]]:
     lines = text.splitlines()
     out: list[tuple[str, Span]] = []
     for n, ids in marks(path, text, docs_root).items():
-        ids = [i for i in ids if "/" in i]
+        # an older marker's ID starts with its page's path; the tagged statements are `promises`
+        ids = [i for i in ids if "/" in i and (not md or i.startswith(path.removeprefix(docs_root + "/").removesuffix(".md") + "/"))]
         if not ids or not lines[n - 1].strip():
             continue
         if md:

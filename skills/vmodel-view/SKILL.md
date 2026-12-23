@@ -5,8 +5,8 @@ description: Use when the user wants to see every requirement of a repo, not jus
 
 # V-model view page
 
-`vmodel_view.py` lists every `req:` marker (`devpowers:vmodel`), grouped by
-layer. It imports the marker parser from the `vmodel-diff` skill, so keep the
+`vmodel_view.py` lists every tagged statement of the docs and every older
+`req:` marker (`devpowers:vmodel`), with the tests that name it. It imports the marker parser from the `vmodel-diff` skill, so keep the
 two folders side by side. It writes one of two formats:
 
 | | `--html` | `--md` |
@@ -68,7 +68,7 @@ The user's own choice of format wins over the table.
   guide, architecture, designs, then any other.
 - **Doc link:** opens the Markdown source with the statement highlighted, from
   its marker to the next marker or heading.
-- An ID is a topic, not one requirement: the names of its tests, listed under
+- An older marker is a topic, not one requirement: the names of its tests, listed under
   it by file, are what it promises. A promise no test covers does not show.
 - **Test link:** highlights from the marker to the test's name. A marker above
   a group, a loop or a file's imports lists every test there, up to the next
@@ -83,11 +83,11 @@ The user's own choice of format wins over the table.
 - Two sections close the page: IDs that a test names and no doc defines, and
   **Tests with no topic**, by file. Unit tests are there by design, since they
   carry no ID; an acceptance or system test there is missing its marker.
-- **Promises (trial format):** a doc bullet `- **tag 1, tag 2:** description`
-  is one promise. A test names it `req: tag-1/tag-2`, and its layer is its
-  doc's folder. They open the page as a tree: each sits under the promise
-  whose tags start its own, or is marked **starts here** below the top layer.
-  Tags do not follow the page's headings.
+- **Promises:** each tagged statement of a doc, `- **tag 1, tag 2:** text`, is
+  one (`devpowers:vmodel`, "Statements and tags"). They open the page as a tree:
+  each sits under the promise whose tags start its own, or is marked **starts
+  here** when it has no parent and is below the top layer. Older
+  `<!-- req: slug -->` markers follow, as topics.
 - HTML only: the tag filter suggests the existing tags that contain what is
   typed; pick several to keep the rows that have them all. An old ID's tags are
   its path parts.

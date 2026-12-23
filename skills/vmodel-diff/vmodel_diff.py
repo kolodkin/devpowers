@@ -25,31 +25,48 @@ TEMPLATE = Path(__file__).with_name("template.html")
 RANK = ("docs/requirements", "docs/user_guide", "docs/architecture", "docs/designs")
 
 
+# a statement, `- **tag 1, tag 2:** text`: two tags tell it from any other bold bullet
+PROMISE = re.compile(r"\s*- \*\*([a-z0-9][a-z0-9 -]*(?:, [a-z0-9][a-z0-9 -]*)+):\*\*\s+(.*)")
+PROMISE_MORE = re.compile(r"\s+[^\s-]")  # its next lines
 DOC_MARK = re.compile(r"<!--\s*req:\s*([a-z0-9-]+)\s*-->")
 TEST_MARK = re.compile(r"\breq:\s*([\w/-]+(?:\s*,\s*[\w/-]+)*)")
 TEST_PATH = re.compile(r"(^|/)(tests?|e2e|specs?)/|(^|/)test_|[._-](test|spec)\.")
 
 
+def promise_id(tags: str) -> str:
+    """The ID a test names a statement with.
+
+    >>> promise_id("run, next tick")
+    'run/next-tick'
+    """
+    return tags.replace(", ", "/").replace(" ", "-")
+
+
 def marks(path: str, text: str, docs_root: str) -> dict[int, list[str]]:
     r"""Line number -> requirement IDs to highlight there (devpowers:vmodel markers).
 
-    A doc's requirement runs from its marker to the next marker or heading; a
+    A doc's statement is one tagged bullet; an older one runs from its marker to
+    the next marker or heading. A
     test file highlights only the marker line, since a test's end is per-language.
 
     >>> marks("docs/requirements/export.md", "# Export\n<!-- req: csv -->\nA CSV.\n## Other\ntext", "docs")
     {2: ['requirements/export/csv'], 3: ['requirements/export/csv']}
+    >>> marks("docs/requirements/export.md", "- **export, csv:** a\n  CSV.\n- **Note, x:** no", "docs")
+    {1: ['export/csv'], 2: ['export/csv']}
     >>> marks("tests/test_x.py", "import x\n# req: requirements/a/b, requirements/a/c\ndef test(): ...", "docs")
     {2: ['requirements/a/b', 'requirements/a/c']}
     """
     # shortcut: a "#" line inside a code fence ends a doc block, parse fences if that misleads
     out: dict[int, list[str]] = {}
-    cur = None
+    cur, bullet = None, False
     for n, line in enumerate(text.splitlines(), 1):
         if path.endswith(".md"):
             m = DOC_MARK.search(line)
             if m:
-                cur = f"{path.removeprefix(docs_root + '/').removesuffix('.md')}/{m[1]}"
-            elif line.startswith("#"):
+                cur, bullet = f"{path.removeprefix(docs_root + '/').removesuffix('.md')}/{m[1]}", False
+            elif path.startswith(docs_root + "/") and (m := PROMISE.match(line)):
+                cur, bullet = promise_id(m[1]), True
+            elif line.startswith("#") or (bullet and not PROMISE_MORE.match(line)):
                 cur = None
             if cur:
                 out[n] = [cur]

@@ -31,7 +31,7 @@ convention `.claude/skills/vmodel/SKILL.md`, which names this one
 (`devpowers:vmodel`) and holds only what is particular to the project:
 
 - the layer table: each layer's doc of record and "Proved in" location;
-- the docs root that ID prefixes start from;
+- the docs root, whose folders are the layers;
 - which layers share tests, if any;
 - entry-layer examples for step 1;
 - the commands for step 4, and the checker if there is one;
@@ -68,34 +68,57 @@ docs/
 <module>           Implementation: its docstring or leading comment
 ```
 
-## Markers
+## Statements and tags
 
-An ID is the page's path under the docs root without `.md`, then a kebab-case
-slug. The doc defines it on the line above the statement, writing only the
-slug, since the page gives the prefix:
+A statement above implementation is one bullet in its doc of record: its tags,
+then one plain sentence.
 
 ```md
-<!-- in <docs root>/requirements/export.md: requirements/export/csv-download -->
-<!-- req: csv-download -->
-A user can download the current result as CSV.
+- **export, csv:** a user can download the current result as CSV.
 ```
 
-A test names the full ID in a comment directly above the test or group, in
-the language's comment syntax; several IDs are comma-separated:
+- **The tags are the ID**: at least two, lowercase, from general to specific,
+  and unique across the docs. Never reword tags a test names.
+- **A lower statement keeps its parent's tags and adds its own**, so the tags
+  are the only link between layers:
+
+  ```
+  Requirements   export, csv: a user can download the current result as CSV
+  Architecture   export, csv, streaming: the rows are streamed, never held whole
+  Design         export, csv, streaming, batch: rows are read 1,000 at a time
+  ```
+
+- **A statement may start at any layer.** With no parent, it opens its own
+  topic there; do not invent a requirement for it.
+- **The layer is the doc's folder**, never part of the tags.
+- **Tags do not follow the page's headings.** Headings order the prose; moving
+  or renaming one changes no ID.
+- **The prose around the bullets explains them**: context, the why, an example.
+  It promises nothing of its own: a sentence a test should prove is a bullet.
+
+A test names the statement in a comment directly above the test or group, in
+the language's comment syntax: tags joined by `/`, spaces as `-`, several IDs
+comma-separated:
 
 ```py
-# req: requirements/export/csv-download
+# req: export/csv
 def test_csv_download():
 ```
 
-Never reword a slug a test names. A marker outside the layer's "Proved in"
-location is support, not proof.
+The statement comes from the doc, not from the test: write it first. A marker
+outside the layer's "Proved in" location is support, not proof.
+
+**Older markers.** A page may still use `<!-- req: slug -->` above a paragraph,
+its ID being the page's path under the docs root plus the slug
+(`requirements/export/csv-download`). Both forms work side by side. When a
+change edits such a page, convert it whole, with the tests that name it, unless
+the project's checker reads only the old form.
 
 ## Which statements get a test
 
 **Test the last statement of each branch. Test a parent only when the whole is
-more than its parts.** A parent is a statement that others, on its own layer or
-lower, spell out in detail; the last of a branch has none below it.
+more than its parts.** A parent is a statement whose tags start those of others;
+the last of a branch has none below it.
 
 - **The last of a branch must have a test**, at whatever layer it sits. A
   requirement that nothing spells out further needs its own acceptance test.
@@ -135,10 +158,10 @@ A unit test names no ID.
    - write or edit the statement in its doc of record;
    - if it settles a non-trivial choice (one solution or technology over
      another), add or update its why (see "Where a decision goes");
-   - give it an ID, or keep its existing one. How fine an ID is, is a
-     judgment: give one per behavior a reader would call a separate promise.
-     Test an edge case of one behavior under the same ID, or at a lower
-     layer;
+   - give it tags, starting with its parent's if it has one, or keep its
+     existing ones. How fine a statement is, is a judgment: write one per
+     behavior a reader would call a separate promise. Test an edge case of one
+     behavior under the same ID, or at a lower layer;
    - if the statement is the last of its branch, or a parent worth its own test
      (see "Which statements get a test"), write a test that names the ID and
      fails now. A changed number or
@@ -188,7 +211,7 @@ Check three things:
    (see "Layers"), and each test sits in its layer's "Proved in" location.
 2. **Dedup.** One fact, one layer: no statement repeated across or within
    layers, and no two tests proving the same ID the same way.
-3. **Links, both ways.** Every statement above implementation has an ID, and
+3. **Links, both ways.** Every statement above implementation has tags, and
    every last one of a branch a test that names it; every ID a test names
    exists in a doc. A parent with no test of its own is not a finding, unless
    its parts could pass while the whole fails.
