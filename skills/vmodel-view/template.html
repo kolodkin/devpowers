@@ -33,7 +33,7 @@ em{color:var(--red);font-style:normal;font-weight:600}
 <header><h1>V-model view of $repo</h1>
 <p>$total topics and $tests tests on $ref at <a href="$commit_url" target="_blank" rel="noopener">$sha</a>, $untested topics without a test and $loose tests with no topic. A topic names a part of the behavior; its test names are what it promises. Each link opens the source on GitHub with the lines highlighted.</p>
 <div class="filters"><div><input id="tag" list="tags" autocomplete="off" aria-label="Filter by tag" placeholder="Filter by tag"><datalist id="tags"></datalist><div id="chips" aria-live="polite"></div></div>
-<div><input id="q" type="search" aria-label="Filter" placeholder="Filter by ID, test, file or “no test”"></div></div></header>
+<div><input id="q" type="search" aria-label="Search text" placeholder="Search text: promise, test or file name"></div></div></header>
 <main>$body</main>
 <script>{
 const at=i=>document.getElementById(i),q=at('q'),tag=at('tag'),chips=at('chips'),picked=[];

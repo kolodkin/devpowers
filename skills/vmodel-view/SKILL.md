@@ -89,7 +89,7 @@ The user's own choice of format wins over the table.
 - HTML only: the tag filter suggests the existing tags that contain what is
   typed; pick several to keep the rows that have them all. An old ID's tags are
   its path parts.
-- HTML only: the text filter matches IDs, test names, file paths and `no test`.
+- HTML only: the text search matches any text of a row: IDs, test names, file paths and `no test`.
 - HTML links are fixed to the commit, so later pushes do not shift the lines;
   a private repo's need a GitHub login.
 - Markdown links are relative with `#L9-L25`, which VS Code reads as a
