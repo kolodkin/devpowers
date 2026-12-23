@@ -85,8 +85,9 @@ The user's own choice of format wins over the table.
   carry no ID; an acceptance or system test there is missing its marker.
 - **Promises:** each tagged statement of a doc, `- **tag 1, tag 2:** text`, is
   one (`devpowers:vmodel`, "Statements and tags"). They open the page as a tree:
-  each sits under the promise whose tags start its own, or is marked **starts
-  here** when it has no parent and is below the top layer. Older
+  each sits under the promise whose tags start its own, or says **no
+  parent promise** when it has none and is below the top layer: fine for a
+  technical rule, but check for a mistyped tag. Older
   `<!-- req: slug -->` markers follow, as topics.
 - In HTML, promises are grouped under their first two tags; the header of the
   group or section on screen stays at the top while scrolling.

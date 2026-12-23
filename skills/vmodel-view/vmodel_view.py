@@ -284,25 +284,23 @@ class View:
             "A promise with others below it is covered when they all are; any other, when a test names it."
         )
 
-    def tree(self) -> list[tuple[int, str, Promise, str]]:
-        """(depth, ID, promise, what to flag), each promise after the one above it.
+    def tree(self) -> list[tuple[int, str, Promise, bool]]:
+        """(depth, ID, promise, whether it lacks a parent it could have), each promise after the one above it.
 
         A gap travels up, never down:
 
         >>> p = lambda layer, *tags: Promise(list(tags), "", layer, ("", 1, 1, ""))
         >>> stated = {"a/b": p("requirements", "a", "b"), "a/b/c": p("designs", "a", "b", "c"), "a/b/d": p("designs", "a", "b", "d"), "a/z": p("designs", "a", "z"), "e/f": p("requirements", "e", "f"), "e/f/g": p("designs", "e", "f", "g")}
         >>> named = [(i, ("tests/x.py", 1, 1, "")) for i in ("a/b", "a/b/c", "e/f/g")]
-        >>> [(depth, i, flag) for depth, i, _, flag in View(named, [], stated).tree()]
-        [(0, 'a/b', 'uncovered: below it, d'), (1, 'a/b/c', ''), (1, 'a/b/d', 'uncovered: no test names it'), (0, 'a/z', 'starts here, uncovered: no test names it'), (0, 'e/f', ''), (1, 'e/f/g', '')]
+        >>> view = View(named, [], stated)
+        >>> [(depth, i, orphan, view.uncovered.get(i, "")) for depth, i, _, orphan in view.tree()]
+        [(0, 'a/b', False, 'below it, d'), (1, 'a/b/c', False, ''), (1, 'a/b/d', False, 'no test names it'), (0, 'a/z', True, 'no test names it'), (0, 'e/f', False, ''), (1, 'e/f/g', False, '')]
         """
         top = {"requirements", "user_guide"}
         out = []
         for i in sorted(self.stated, key=lambda i: i.split("/")):
             depth = len(nx.ancestors(self.graph, i))
-            flags = ["starts here"] * (not depth and self.stated[i].layer not in top)
-            if i in self.uncovered:
-                flags.append(f"uncovered: {self.uncovered[i]}")
-            out.append((depth, i, self.stated[i], ", ".join(flags)))
+            out.append((depth, i, self.stated[i], not depth and self.stated[i].layer not in top))
         return out
 
 
@@ -344,12 +342,12 @@ def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
         f'<section><h2>{html.escape(title)} <small>{len(ids)}</small></h2>{"".join(map(row, ids))}</section>' for title, ids in v.sections
     )
     if v.stated:
-        def promise(depth: int, i: str, p: Promise, flag: str) -> str:
+        def promise(depth: int, i: str, p: Promise, orphan: bool) -> str:
             return (
                 f'<article style="--in:{depth * 22}px" data-tags="{html.escape(",".join(p.tags))}"{" data-gap" if i in v.uncovered else ""}><div><code>{MARKS[i in v.uncovered]} {html.escape(", ".join(p.tags))}</code>{inline(p.text)}<br>'
-                f'<small>{html.escape(p.layer.replace("_", " "))}</small> {link(blob, p.span)}</div><div>'
+                f'<small>{html.escape(p.layer.replace("_", " "))}</small> {link(blob, p.span)}{" <small>· no parent promise</small>" * orphan}</div><div>'
                 + "".join(f"<h3>{html.escape(path)}</h3>{items(ss)}" for path, ss in by_file(v.tests.get(i, [])))
-                + (f"<em>{flag}</em>" if flag else "" if i in v.tests else "<small>covered by the promises below</small>") + "</div></article>"
+                + (f"<em>uncovered: {v.uncovered[i]}</em>" if i in v.uncovered else "" if i in v.tests else "<small>covered by the promises below</small>") + "</div></article>"
             )
 
         # the tree is sorted by tags, so promises that share their first two are neighbours
@@ -433,9 +431,9 @@ def markdown(v: View, cases: Cases, repo: str, up: str) -> str:
     ]
     if v.stated:
         out += [f"## Promises ({len(v.stated)})", "", v.coverage(), ""]
-        for depth, i, p, flag in v.tree():
+        for depth, i, p, orphan in v.tree():
             pad = "  " * depth
-            out.append(f"{pad}- {'✘' if i in v.uncovered else '✔'} **{', '.join(p.tags)}:** {p.text} {to(p.span)} _{md_text(p.layer)}_" + (f" **{flag}**" if flag else ""))
+            out.append(f"{pad}- {'✘' if i in v.uncovered else '✔'} **{', '.join(p.tags)}:** {p.text} {to(p.span)} _{md_text(p.layer)}_" + " · no parent promise" * orphan + (f" **uncovered: {v.uncovered[i]}**" if i in v.uncovered else ""))
             out += [f"{pad}  - _test:_ {to(s)}" for s in v.tests.get(i, [])]
         out.append("")
     for title, ids in v.sections:
