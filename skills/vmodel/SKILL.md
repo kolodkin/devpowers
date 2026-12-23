@@ -5,9 +5,10 @@ description: Use when a change alters behavior, before writing its doc, test or 
 
 # V-model
 
-Every behavior has a statement in a doc of record, and a test that names the
-statement's ID (at implementation, a test beside the module). A change walks down the
-docs, writing a failing test at each layer, then up the tests. When a plan
+Every behavior has a statement in a doc of record, proved by a test that names
+the statement's ID (at implementation, a test beside the module) or by the tests
+of the statements below it (see "Which statements get a test"). A change walks
+down the docs, writing the failing tests, then up the tests. When a plan
 splits the work into tasks, each task follows this skill.
 
 ```
@@ -90,6 +91,26 @@ def test_csv_download():
 Never reword a slug a test names. A marker outside the layer's "Proved in"
 location is support, not proof.
 
+## Which statements get a test
+
+**Test the last statement of each branch. Test a parent only when the whole is
+more than its parts.** A parent is a statement that others, on its own layer or
+lower, spell out in detail; the last of a branch has none below it.
+
+- **The last of a branch must have a test**, at whatever layer it sits. A
+  requirement that nothing spells out further needs its own acceptance test.
+- **A parent's own test is a judgment, not a rule.** Write one when every part
+  could pass and the whole still fail, such as parts wired together wrongly: one
+  journey is enough. Skip it when it would repeat the tests below: "a script is
+  limited" is just its CPU, memory and time limits.
+- **A parent is proved when everything below it is.** If it promises more than
+  the statements below add up to, state the missing part; do not rely on the
+  parent.
+- **A test names a parent's ID only when it proves the parent directly.**
+
+A project's checker may ask for more, such as a test for every ID; then follow
+the checker.
+
 ## Tests on two layers
 
 A test has one layer, unless the project skill names a pair of layers that
@@ -118,7 +139,9 @@ A unit test names no ID.
      judgment: give one per behavior a reader would call a separate promise.
      Test an edge case of one behavior under the same ID, or at a lower
      layer;
-   - write a test that names the ID and fails now. A changed number or
+   - if the statement is the last of its branch, or a parent worth its own test
+     (see "Which statements get a test"), write a test that names the ID and
+     fails now. A changed number or
      default is a changed statement: its test asserts the new value. The
      failing test may be an existing one whose assertion changes.
 
@@ -146,8 +169,8 @@ A unit test names no ID.
 
 ## Tagging grows with changes
 
-The statement a change edits gets its ID in that change, and so does the test
-that proves it. A new page or test file gets its ID in the change that adds
+The statement a change edits gets its ID in that change, and so does any test
+that proves it directly. A new page or test file gets its ID in the change that adds
 it. A project with a checker may go further and fail any untagged page or
 test file; its skill says so.
 
@@ -165,8 +188,10 @@ Check three things:
    (see "Layers"), and each test sits in its layer's "Proved in" location.
 2. **Dedup.** One fact, one layer: no statement repeated across or within
    layers, and no two tests proving the same ID the same way.
-3. **Links, both ways.** Every statement above implementation has an ID and
-   a test that names it; every ID a test names exists in a doc.
+3. **Links, both ways.** Every statement above implementation has an ID, and
+   every last one of a branch a test that names it; every ID a test names
+   exists in a doc. A parent with no test of its own is not a finding, unless
+   its parts could pass while the whole fails.
 
 Fix what fails: move a statement or test to its layer, cut the repeat and
 link up to the kept one, add the missing ID or test, or fix the dangling
