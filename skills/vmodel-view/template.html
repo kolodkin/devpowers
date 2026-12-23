@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>$repo vmodel view</title>
-<meta name="claude:search" content="A list of every requirement topic in one repository, grouped by V-model layer. Each topic links to the statement in its doc and lists the names of its tests as links, with the lines highlighted on GitHub. A filter box narrows the list by ID, test name, file or missing test.">
+<meta name="claude:search" content="A list of every requirement topic in one repository, grouped by V-model layer. Each topic links to the statement in its doc and lists the names of its tests as links, with the lines highlighted on GitHub. A tag filter with suggestions narrows the list to the tags picked, and a text filter by ID, test name, file or missing test.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -15,7 +15,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,syste
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(60vmax 60vmax at 8% 0%,var(--blob1),transparent 60%),radial-gradient(50vmax 50vmax at 100% 20%,var(--blob2),transparent 60%)}
 h1{font-size:clamp(32px,5vw,52px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0 0 12px;overflow-wrap:anywhere}
 p{margin:0;color:var(--mute)}a{color:var(--link)}
-input{font:inherit;color:var(--ink);background:var(--glass);border:1px solid var(--edge);border-radius:999px;min-height:44px;padding:0 18px;margin-top:20px;width:min(100%,420px)}
+input{font:inherit;color:var(--ink);background:var(--glass);border:1px solid var(--edge);border-radius:999px;min-height:44px;padding:0 18px;width:100%}
+.filters{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}.filters>div{flex:1 1 280px;max-width:420px}
+#chips{display:flex;flex-wrap:wrap;gap:8px}#chips:not(:empty){margin-top:10px}#chips button{font:600 14px Archivo,system-ui,sans-serif;color:var(--bg);background:var(--ink);border:0;border-radius:999px;min-height:36px;padding:0 14px;cursor:pointer}
 section{background:var(--glass);border:1px solid var(--edge);border-radius:24px;margin-top:24px;padding:16px 20px}
 h2{font-size:20px;font-weight:800;margin:0 0 4px}small{color:var(--mute);font-weight:600}
 article{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:4px 24px;padding:14px 0;border-top:1px solid var(--line)}
@@ -30,12 +32,30 @@ em{color:var(--red);font-style:normal;font-weight:600}
 </style></head><body>
 <header><h1>V-model view of $repo</h1>
 <p>$total topics and $tests tests on $ref at <a href="$commit_url" target="_blank" rel="noopener">$sha</a>, $untested topics without a test and $loose tests with no topic. A topic names a part of the behavior; its test names are what it promises. Each link opens the source on GitHub with the lines highlighted.</p>
-<input id="q" type="search" aria-label="Filter" placeholder="Filter by ID, test, file or “no test”"></header>
+<div class="filters"><div><input id="tag" list="tags" autocomplete="off" aria-label="Filter by tag" placeholder="Filter by tag"><datalist id="tags"></datalist><div id="chips" aria-live="polite"></div></div>
+<div><input id="q" type="search" aria-label="Filter" placeholder="Filter by ID, test, file or “no test”"></div></div></header>
 <main>$body</main>
 <script>{
-const q=document.getElementById('q');
-q.oninput=()=>{const t=q.value.trim().toLowerCase();
+const at=i=>document.getElementById(i),q=at('q'),tag=at('tag'),chips=at('chips'),picked=[];
+const rows=[...document.querySelectorAll('article')],tagsOf=new Map(rows.map(r=>[r,r.dataset.tags?r.dataset.tags.split(','):[]]));
+const all=new Set([...tagsOf.values()].flat());
+// every picked tag, plus a tag containing what is typed, plus the text
+function show(){const t=q.value.trim().toLowerCase(),x=tag.value.trim().toLowerCase(),left=new Set();
+  for(const r of rows){const g=tagsOf.get(r),base=picked.every(p=>g.includes(p))&&r.textContent.toLowerCase().includes(t);
+    if(base)g.forEach(v=>left.add(v));
+    r.hidden=!(base&&(!x||g.some(v=>v.toLowerCase().includes(x))))}
   for(const s of document.querySelectorAll('section')){let n=0;
-    for(const l of s.querySelectorAll('article')){l.hidden=!l.textContent.toLowerCase().includes(t);if(!l.hidden)n+=+(l.dataset.n||1)}
-    s.hidden=!n;s.querySelector('small').textContent=n}};
+    for(const r of s.querySelectorAll('article'))if(!r.hidden)n+=+(r.dataset.n||1);
+    s.hidden=!n;s.querySelector('small').textContent=n}
+  // offer only tags that still leave a row; the browser matches them by "contains"
+  at('tags').replaceChildren(...[...left].filter(v=>!picked.includes(v)).sort().map(v=>new Option(v,v)));
+  chips.replaceChildren(...picked.map((p,i)=>{const b=document.createElement('button');b.type='button';b.textContent=p+' ×';b.ariaLabel='Remove tag '+p;
+    b.onclick=()=>{picked.splice(i,1);show();tag.focus()};return b}))}
+function pick(v){if(!v)return;if(!picked.includes(v))picked.push(v);tag.value='';show()}
+// a choice from the list, unlike typing, has no inputType or says it replaced the text
+tag.oninput=e=>all.has(tag.value)&&(!e.inputType||e.inputType==='insertReplacementText')?pick(tag.value):show();
+tag.onkeydown=e=>{const x=tag.value.trim().toLowerCase();
+  if(e.key==='Enter'&&x){const o=[...at('tags').options].map(o=>o.value);pick(o.find(v=>v.toLowerCase()===x)||o.find(v=>v.toLowerCase().includes(x)))}
+  else if(e.key==='Backspace'&&!tag.value&&picked.length){picked.pop();show()}};
+q.oninput=show;show();
 }</script></body></html>

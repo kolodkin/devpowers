@@ -316,14 +316,14 @@ def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
         named = [f"<h3>{html.escape(path)}</h3>{items(ss)}" for path, ss in by_file(v.tests.get(i, []))]
         if i not in v.proved:
             named.append("<em>no test</em>")
-        return f"<article><div><code>{html.escape(i)}</code> {doc}</div><div>{''.join(named)}</div></article>"
+        return f"<article data-tags=\"{html.escape(i.replace('/', ','))}\"><div><code>{html.escape(i)}</code> {doc}</div><div>{''.join(named)}</div></article>"
 
     body = "".join(
         f'<section><h2>{html.escape(title)} <small>{len(ids)}</small></h2>{"".join(map(row, ids))}</section>' for title, ids in v.sections
     )
     if v.stated:
         body = f'<section><h2>Promises <small>{len(v.stated)}</small></h2>' + "".join(
-            f'<article><div style="padding-left:{depth * 22}px"><code>{html.escape(", ".join(p.tags))}</code>{inline(p.text)}<br>'
+            f'<article data-tags="{html.escape(",".join(p.tags))}"><div style="padding-left:{depth * 22}px"><code>{html.escape(", ".join(p.tags))}</code>{inline(p.text)}<br>'
             f'<small>{html.escape(p.layer.replace("_", " "))}</small> {link(blob, p.span)}</div><div>'
             + "".join(f"<h3>{html.escape(path)}</h3>{items(ss)}" for path, ss in by_file(v.tests.get(i, [])))
             + (f"<em>{flag}</em>" if flag else "") + "</div></article>"
