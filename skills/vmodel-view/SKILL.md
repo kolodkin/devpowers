@@ -75,7 +75,7 @@ The user's own choice of format wins over the table.
   shows its marker's line number.
 - A parametrized test is one line: its name is the promise, `${...}`
   included. With `--tests`, its cases are listed under it, folded in the HTML.
-- **no test** marks an ID that no test file names (by path, as in
+- **uncovered** marks an ID that no test file names (by path, as in
   `vmodel-diff`). A marker in other source is still linked, but is support,
   not proof.
 - Two sections close the page: IDs that a test names and no doc defines, and
@@ -90,9 +90,9 @@ The user's own choice of format wins over the table.
   typed; pick several to keep the rows that have them all. An old ID's tags are
   its path parts.
 - HTML only: the text search matches any text of a row;
-  **Only without a test** keeps the topics and promises no test names.
-- A promise tested only by the rules below it is flagged, not passed: check
-  whether one of their tests should name it too, or it needs its own.
+  **Only uncovered** keeps the topics and promises no test names.
+- A promise is covered only when a test names it. Tests of the rules below it
+  do not count, so each layer needs its own link; one test may name several.
 - HTML links are fixed to the commit, so later pushes do not shift the lines;
   a private repo's need a GitHub login.
 - Markdown links are relative with `#L9-L25`, which VS Code reads as a

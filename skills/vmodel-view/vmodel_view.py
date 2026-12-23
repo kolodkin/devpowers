@@ -265,22 +265,25 @@ class View:
             "untested": len(self.docs.keys() - self.proved), "loose": len(loose),
         }
 
+    def coverage(self) -> str:
+        n = len(self.stated.keys() & self.proved)
+        return f"{n} covered, {len(self.stated) - n} uncovered. A promise is covered when a test names it, whatever its layer."
+
     def tree(self) -> list[tuple[int, str, Promise, str]]:
         """(depth, ID, promise, what to flag), each promise under the longest one whose tags start its own.
 
         >>> p = lambda layer, *tags: Promise(list(tags), "", layer, ("", 1, 1, ""))
         >>> v = View([("a/b/c", ("tests/x.py", 1, 1, ""))], [], {"a/b": p("requirements", "a", "b"), "a/b/c": p("designs", "a", "b", "c"), "a/z": p("designs", "a", "z")})
         >>> [(depth, i, flag) for depth, i, _, flag in v.tree()]
-        [(0, 'a/b', 'no test of its own, 1 of 1 below tested; should one name this too?'), (1, 'a/b/c', ''), (0, 'a/z', 'starts here, no test')]
+        [(0, 'a/b', 'uncovered'), (1, 'a/b/c', ''), (0, 'a/z', 'starts here, uncovered')]
         """
         top = {"requirements", "user_guide"}
         out = []
         for i in sorted(self.stated, key=lambda i: i.split("/")):
             depth = sum(i.startswith(j + "/") for j in self.stated)
-            below = [j in self.proved for j in self.stated if j.startswith(i + "/")]
             flags = ["starts here"] * (not depth and self.stated[i].layer not in top)
-            if i not in self.proved:
-                flags.append(f"no test of its own, {sum(below)} of {len(below)} below tested; should one name this too?" if below else "no test")
+            if i not in self.proved:  # a test of a rule below does not count: only a link covers
+                flags.append("uncovered")
             out.append((depth, i, self.stated[i], ", ".join(flags)))
         return out
 
@@ -315,14 +318,14 @@ def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
         doc = " ".join(link(blob, s) for s in v.docs.get(i, [])) or "<em>no doc</em>"
         named = [f"<h3>{html.escape(path)}</h3>{items(ss)}" for path, ss in by_file(v.tests.get(i, []))]
         if i not in v.proved:
-            named.append("<em>no test</em>")
+            named.append("<em>uncovered</em>")
         return f"<article data-tags=\"{html.escape(i.replace('/', ','))}\"{'' if i in v.proved else ' data-gap'}><div><code>{html.escape(i)}</code> {doc}</div><div>{''.join(named)}</div></article>"
 
     body = "".join(
         f'<section><h2>{html.escape(title)} <small>{len(ids)}</small></h2>{"".join(map(row, ids))}</section>' for title, ids in v.sections
     )
     if v.stated:
-        body = f'<section><h2>Promises <small>{len(v.stated)}</small></h2>' + "".join(
+        body = f'<section><h2>Promises <small>{len(v.stated)}</small></h2><p>{v.coverage()}</p>' + "".join(
             f'<article data-tags="{html.escape(",".join(p.tags))}"{"" if i in v.proved else " data-gap"}><div style="padding-left:{depth * 22}px"><code>{html.escape(", ".join(p.tags))}</code>{inline(p.text)}<br>'
             f'<small>{html.escape(p.layer.replace("_", " "))}</small> {link(blob, p.span)}</div><div>'
             + "".join(f"<h3>{html.escape(path)}</h3>{items(ss)}" for path, ss in by_file(v.tests.get(i, [])))
@@ -404,7 +407,7 @@ def markdown(v: View, cases: Cases, repo: str, up: str) -> str:
         f"{n['total']} topics and {n['tests']} tests, {n['untested']} topics without a test and {n['loose']} tests with no topic.", "",
     ]
     if v.stated:
-        out += [f"## Promises ({len(v.stated)})", ""]
+        out += [f"## Promises ({len(v.stated)})", "", v.coverage(), ""]
         for depth, i, p, flag in v.tree():
             pad = "  " * depth
             out.append(f"{pad}- **{', '.join(p.tags)}:** {p.text} {to(p.span)} _{md_text(p.layer)}_" + (f" **{flag}**" if flag else ""))
@@ -414,7 +417,7 @@ def markdown(v: View, cases: Cases, repo: str, up: str) -> str:
         out += [f"## {title} ({len(ids)})", ""]
         for i in ids:
             out += [f"### `{i}`", "", " ".join(map(to, v.docs.get(i, []))) or "**no doc**", ""]
-            out += items(v.tests.get(i, [])) + ["- **no test**"] * (i not in v.proved) + [""]
+            out += items(v.tests.get(i, [])) + ["- **uncovered**"] * (i not in v.proved) + [""]
     if v.loose:
         out += [f"## Tests with no topic ({len(v.loose)})", "", LOOSE_NOTE, "", *items(v.loose), ""]
     return "\n".join(out)
