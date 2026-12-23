@@ -28,10 +28,12 @@ The user's own choice of format wins over the table.
    there.
 
    ```bash
-   python3 vmodel_view.py --html --repo-url https://github.com/OWNER/REPO
-   python3 vmodel_view.py --md
+   uv run --no-project --with networkx python vmodel_view.py --html --repo-url https://github.com/OWNER/REPO
+   uv run --no-project --with networkx python vmodel_view.py --md
    ```
 
+   - No `uv`: `python3 vmodel_view.py ...`, same arguments, with `networkx`
+     installed.
    - Pass `--docs-root DIR` when the docs root is not `docs`.
    - To show parametrized cases, first have each test framework the repo uses
      list its tests, on the files the page reads, with the project's own command and
@@ -90,9 +92,11 @@ The user's own choice of format wins over the table.
   typed; pick several to keep the rows that have them all. An old ID's tags are
   its path parts.
 - HTML only: the text search matches any text of a row;
-  **Only uncovered** keeps the topics and promises no test names.
-- A promise is covered only when a test names it. Tests of the rules below it
-  do not count, so each layer needs its own link; one test may name several.
+  **Only uncovered** keeps the ✘ promises and the topics no test names.
+- **✔ / ✘:** a promise with others below it is covered when they all are; any
+  other, when a test names it. So one gap marks everything above it ✘, and
+  nothing below. A test names a parent only when it proves the parent directly,
+  as a browser journey does.
 - HTML links are fixed to the commit, so later pushes do not shift the lines;
   a private repo's need a GitHub login.
 - Markdown links are relative with `#L9-L25`, which VS Code reads as a

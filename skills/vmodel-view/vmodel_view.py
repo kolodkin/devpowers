@@ -2,8 +2,8 @@
 
 See SKILL.md beside this file — "How the page behaves".
 
-    python3 vmodel_view.py --html --repo-url https://github.com/OWNER/REPO
-    python3 vmodel_view.py --md
+    uv run --no-project --with networkx python vmodel_view.py --html --repo-url https://github.com/OWNER/REPO
+    uv run --no-project --with networkx python vmodel_view.py --md
 
 The HTML fills `template.html` via `string.Template`; markers are parsed by the vmodel-diff skill.
 """
@@ -24,6 +24,7 @@ from typing import NamedTuple
 from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vmodel-diff"))
+import networkx as nx  # noqa: E402
 from vmodel_diff import RANK, TEST_PATH, git, marks  # noqa: E402
 
 TEMPLATE = Path(__file__).with_name("template.html")
@@ -265,29 +266,50 @@ class View:
             "untested": len(self.docs.keys() - self.proved), "loose": len(loose),
         }
 
+        # each promise under the longest one whose tags start its own
+        self.graph = nx.DiGraph()
+        self.graph.add_nodes_from(self.stated)
+        for i in self.stated:
+            if above := [j for j in self.stated if i.startswith(j + "/")]:
+                self.graph.add_edge(max(above, key=len), i)
+        self.uncovered = {i: why for i in self.stated if (why := self.missing(i))}
+
+    def missing(self, i: str) -> str:
+        """Why a promise is uncovered, empty when it is covered: a last one by a test, any other by those below it."""
+        below = sorted(j for j in nx.descendants(self.graph, i) - self.proved if not self.graph.out_degree(j))
+        if below:
+            return "below it, " + "; ".join(", ".join(self.stated[j].tags[len(self.stated[i].tags):]) for j in below)
+        return "" if i in self.proved or self.graph.out_degree(i) else "no test names it"
+
     def coverage(self) -> str:
-        n = len(self.stated.keys() & self.proved)
-        return f"{n} covered, {len(self.stated) - n} uncovered. A promise is covered when a test names it, whatever its layer."
+        return (
+            f"{len(self.stated) - len(self.uncovered)} covered, {len(self.uncovered)} uncovered. "
+            "A promise with others below it is covered when they all are; any other, when a test names it."
+        )
 
     def tree(self) -> list[tuple[int, str, Promise, str]]:
-        """(depth, ID, promise, what to flag), each promise under the longest one whose tags start its own.
+        """(depth, ID, promise, what to flag), each promise after the one above it.
+
+        A gap travels up, never down:
 
         >>> p = lambda layer, *tags: Promise(list(tags), "", layer, ("", 1, 1, ""))
-        >>> v = View([("a/b/c", ("tests/x.py", 1, 1, ""))], [], {"a/b": p("requirements", "a", "b"), "a/b/c": p("designs", "a", "b", "c"), "a/z": p("designs", "a", "z")})
-        >>> [(depth, i, flag) for depth, i, _, flag in v.tree()]
-        [(0, 'a/b', 'uncovered'), (1, 'a/b/c', ''), (0, 'a/z', 'starts here, uncovered')]
+        >>> stated = {"a/b": p("requirements", "a", "b"), "a/b/c": p("designs", "a", "b", "c"), "a/b/d": p("designs", "a", "b", "d"), "a/z": p("designs", "a", "z"), "e/f": p("requirements", "e", "f"), "e/f/g": p("designs", "e", "f", "g")}
+        >>> named = [(i, ("tests/x.py", 1, 1, "")) for i in ("a/b", "a/b/c", "e/f/g")]
+        >>> [(depth, i, flag) for depth, i, _, flag in View(named, [], stated).tree()]
+        [(0, 'a/b', 'uncovered: below it, d'), (1, 'a/b/c', ''), (1, 'a/b/d', 'uncovered: no test names it'), (0, 'a/z', 'starts here, uncovered: no test names it'), (0, 'e/f', ''), (1, 'e/f/g', '')]
         """
         top = {"requirements", "user_guide"}
         out = []
         for i in sorted(self.stated, key=lambda i: i.split("/")):
-            depth = sum(i.startswith(j + "/") for j in self.stated)
+            depth = len(nx.ancestors(self.graph, i))
             flags = ["starts here"] * (not depth and self.stated[i].layer not in top)
-            if i not in self.proved:  # a test of a rule below does not count: only a link covers
-                flags.append("uncovered")
+            if i in self.uncovered:
+                flags.append(f"uncovered: {self.uncovered[i]}")
             out.append((depth, i, self.stated[i], ", ".join(flags)))
         return out
 
 
+MARKS = ('<span class="ok" role="img" aria-label="covered">✔</span>', '<em role="img" aria-label="uncovered">✘</em>')
 LOOSE_NOTE = "No marker names a topic for these. Unit tests carry none by design."
 
 
@@ -326,10 +348,10 @@ def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
     )
     if v.stated:
         body = f'<section><h2>Promises <small>{len(v.stated)}</small></h2><p>{v.coverage()}</p>' + "".join(
-            f'<article data-tags="{html.escape(",".join(p.tags))}"{"" if i in v.proved else " data-gap"}><div style="padding-left:{depth * 22}px"><code>{html.escape(", ".join(p.tags))}</code>{inline(p.text)}<br>'
+            f'<article data-tags="{html.escape(",".join(p.tags))}"{" data-gap" if i in v.uncovered else ""}><div style="padding-left:{depth * 22}px"><code>{MARKS[i in v.uncovered]} {html.escape(", ".join(p.tags))}</code>{inline(p.text)}<br>'
             f'<small>{html.escape(p.layer.replace("_", " "))}</small> {link(blob, p.span)}</div><div>'
             + "".join(f"<h3>{html.escape(path)}</h3>{items(ss)}" for path, ss in by_file(v.tests.get(i, [])))
-            + (f"<em>{flag}</em>" if flag else "") + "</div></article>"
+            + (f"<em>{flag}</em>" if flag else "" if i in v.tests else "<small>covered by the promises below</small>") + "</div></article>"
             for depth, i, p, flag in v.tree()
         ) + "</section>" + body
     if v.loose:
@@ -410,7 +432,7 @@ def markdown(v: View, cases: Cases, repo: str, up: str) -> str:
         out += [f"## Promises ({len(v.stated)})", "", v.coverage(), ""]
         for depth, i, p, flag in v.tree():
             pad = "  " * depth
-            out.append(f"{pad}- **{', '.join(p.tags)}:** {p.text} {to(p.span)} _{md_text(p.layer)}_" + (f" **{flag}**" if flag else ""))
+            out.append(f"{pad}- {'✘' if i in v.uncovered else '✔'} **{', '.join(p.tags)}:** {p.text} {to(p.span)} _{md_text(p.layer)}_" + (f" **{flag}**" if flag else ""))
             out += [f"{pad}  - _test:_ {to(s)}" for s in v.tests.get(i, [])]
         out.append("")
     for title, ids in v.sections:
