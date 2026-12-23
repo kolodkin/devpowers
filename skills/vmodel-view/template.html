@@ -27,9 +27,12 @@ code{display:block;font:600 14px/1.7 "JetBrains Mono",ui-monospace,monospace}
 h3{font-size:13px;font-weight:500;color:var(--mute);margin:0}ul+h3{margin-top:10px}
 ul{margin:0 0 4px;padding-left:18px}li a{color:var(--ink);text-decoration-color:var(--mute)}
 summary{color:var(--mute);font-size:14px;cursor:pointer}details li{font-size:14px;color:var(--mute)}
+/* the header of the rows on screen stays in view */
+section:not(.grouped)>h2,.group>h3{position:sticky;top:0;z-index:1;background:var(--bg);margin:0 -20px;padding:8px 20px}
+.group>h3{font-size:17px;font-weight:700;color:var(--ink);margin-top:16px}article>div:first-child{padding-left:var(--in,0)}
 .ok{color:light-dark(#0a7a3c,#4fd18b)}em{color:var(--red);font-style:normal;font-weight:600}
 [hidden]{display:none!important}
-@media(max-width:700px){article{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){article{grid-template-columns:minmax(0,1fr)}article>div{padding-left:var(--in,0)}}
 </style></head><body>
 <header><h1>V-model view of $repo</h1>
 <p>$total topics and $tests tests on $ref at <a href="$commit_url" target="_blank" rel="noopener">$sha</a>, $untested topics without a test and $loose tests with no topic. A topic names a part of the behavior; its test names are what it promises. Each link opens the source on GitHub with the lines highlighted.</p>
@@ -46,7 +49,7 @@ function show(){const t=q.value.trim().toLowerCase(),x=tag.value.trim().toLowerC
   for(const r of rows){const g=tagsOf.get(r),base=picked.every(p=>g.includes(p))&&(!gap.checked||'gap' in r.dataset)&&r.textContent.toLowerCase().includes(t);
     if(base)g.forEach(v=>left.add(v));
     r.hidden=!(base&&(!x||g.some(v=>v.toLowerCase().includes(x))))}
-  for(const s of document.querySelectorAll('section')){let n=0;
+  for(const s of document.querySelectorAll('section,.group')){let n=0;
     for(const r of s.querySelectorAll('article'))if(!r.hidden)n+=+(r.dataset.n||1);
     s.hidden=!n;s.querySelector('small').textContent=n}
   // offer only tags that still leave a row; the browser matches them by "contains"

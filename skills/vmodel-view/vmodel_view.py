@@ -344,12 +344,18 @@ def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
         f'<section><h2>{html.escape(title)} <small>{len(ids)}</small></h2>{"".join(map(row, ids))}</section>' for title, ids in v.sections
     )
     if v.stated:
-        body = f'<section><h2>Promises <small>{len(v.stated)}</small></h2><p>{v.coverage()}</p>' + "".join(
-            f'<article data-tags="{html.escape(",".join(p.tags))}"{" data-gap" if i in v.uncovered else ""}><div style="padding-left:{depth * 22}px"><code>{MARKS[i in v.uncovered]} {html.escape(", ".join(p.tags))}</code>{inline(p.text)}<br>'
-            f'<small>{html.escape(p.layer.replace("_", " "))}</small> {link(blob, p.span)}</div><div>'
-            + "".join(f"<h3>{html.escape(path)}</h3>{items(ss)}" for path, ss in by_file(v.tests.get(i, [])))
-            + (f"<em>{flag}</em>" if flag else "" if i in v.tests else "<small>covered by the promises below</small>") + "</div></article>"
-            for depth, i, p, flag in v.tree()
+        def promise(depth: int, i: str, p: Promise, flag: str) -> str:
+            return (
+                f'<article style="--in:{depth * 22}px" data-tags="{html.escape(",".join(p.tags))}"{" data-gap" if i in v.uncovered else ""}><div><code>{MARKS[i in v.uncovered]} {html.escape(", ".join(p.tags))}</code>{inline(p.text)}<br>'
+                f'<small>{html.escape(p.layer.replace("_", " "))}</small> {link(blob, p.span)}</div><div>'
+                + "".join(f"<h3>{html.escape(path)}</h3>{items(ss)}" for path, ss in by_file(v.tests.get(i, [])))
+                + (f"<em>{flag}</em>" if flag else "" if i in v.tests else "<small>covered by the promises below</small>") + "</div></article>"
+            )
+
+        # the tree is sorted by tags, so promises that share their first two are neighbours
+        body = f'<section class="grouped"><h2>Promises <small>{len(v.stated)}</small></h2><p>{v.coverage()}</p>' + "".join(
+            f'<div class="group"><h3>{html.escape(", ".join(tags))} <small></small></h3>{"".join(promise(*r) for r in rows)}</div>'
+            for tags, rows in groupby(v.tree(), key=lambda r: r[2].tags[:2])
         ) + "</section>" + body
     if v.loose:
         body += f'<section><h2>Tests with no topic <small>{len(v.loose)}</small></h2><p>{LOOSE_NOTE}</p>' + "".join(
