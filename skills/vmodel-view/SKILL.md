@@ -81,6 +81,11 @@ The user's own choice of format wins over the table.
 - Two sections close the page: IDs that a test names and no doc defines, and
   **Tests with no topic**, by file. Unit tests are there by design, since they
   carry no ID; an acceptance or system test there is missing its marker.
+- **Promises (trial format):** a doc bullet `- **tag 1, tag 2:** description`
+  is one promise. A test names it `req: tag-1/tag-2`, and its layer is its
+  doc's folder. They open the page as a tree: each sits under the promise
+  whose tags start its own, or is marked **starts here** below the top layer.
+  Tags do not follow the page's headings.
 - HTML only: the filter box matches IDs, test names, file paths and `no test`.
 - HTML links are fixed to the commit, so later pushes do not shift the lines;
   a private repo's need a GitHub login.
