@@ -15,8 +15,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,syste
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(60vmax 60vmax at 8% 0%,var(--blob1),transparent 60%),radial-gradient(50vmax 50vmax at 100% 20%,var(--blob2),transparent 60%)}
 h1{font-size:clamp(32px,5vw,52px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0 0 12px;overflow-wrap:anywhere}
 p{margin:0;color:var(--mute)}a{color:var(--link)}
+.filters label{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;cursor:pointer}#gap{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--red)}
 input{font:inherit;color:var(--ink);background:var(--glass);border:1px solid var(--edge);border-radius:999px;min-height:44px;padding:0 18px;width:100%}
-.filters{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}.filters>div{flex:1 1 280px;max-width:420px}
+.filters{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:20px}.filters>div{flex:1 1 280px;max-width:420px}
 #chips{display:flex;flex-wrap:wrap;gap:8px}#chips:not(:empty){margin-top:10px}#chips button{font:600 14px Archivo,system-ui,sans-serif;color:var(--bg);background:var(--ink);border:0;border-radius:999px;min-height:36px;padding:0 14px;cursor:pointer}
 section{background:var(--glass);border:1px solid var(--edge);border-radius:24px;margin-top:24px;padding:16px 20px}
 h2{font-size:20px;font-weight:800;margin:0 0 4px}small{color:var(--mute);font-weight:600}
@@ -33,15 +34,16 @@ em{color:var(--red);font-style:normal;font-weight:600}
 <header><h1>V-model view of $repo</h1>
 <p>$total topics and $tests tests on $ref at <a href="$commit_url" target="_blank" rel="noopener">$sha</a>, $untested topics without a test and $loose tests with no topic. A topic names a part of the behavior; its test names are what it promises. Each link opens the source on GitHub with the lines highlighted.</p>
 <div class="filters"><div><input id="tag" list="tags" autocomplete="off" aria-label="Filter by tag" placeholder="Filter by tag"><datalist id="tags"></datalist><div id="chips" aria-live="polite"></div></div>
-<div><input id="q" type="search" aria-label="Search text" placeholder="Search text: promise, test or file name"></div></div></header>
+<div><input id="q" type="search" aria-label="Search text" placeholder="Search text: promise, test or file name"></div>
+<label><input id="gap" type="checkbox"> Only without a test</label></div></header>
 <main>$body</main>
 <script>{
-const at=i=>document.getElementById(i),q=at('q'),tag=at('tag'),chips=at('chips'),picked=[];
+const at=i=>document.getElementById(i),q=at('q'),gap=at('gap'),tag=at('tag'),chips=at('chips'),picked=[];
 const rows=[...document.querySelectorAll('article')],tagsOf=new Map(rows.map(r=>[r,r.dataset.tags?r.dataset.tags.split(','):[]]));
 const all=new Set([...tagsOf.values()].flat());
 // every picked tag, plus a tag containing what is typed, plus the text
 function show(){const t=q.value.trim().toLowerCase(),x=tag.value.trim().toLowerCase(),left=new Set();
-  for(const r of rows){const g=tagsOf.get(r),base=picked.every(p=>g.includes(p))&&r.textContent.toLowerCase().includes(t);
+  for(const r of rows){const g=tagsOf.get(r),base=picked.every(p=>g.includes(p))&&(!gap.checked||'gap' in r.dataset)&&r.textContent.toLowerCase().includes(t);
     if(base)g.forEach(v=>left.add(v));
     r.hidden=!(base&&(!x||g.some(v=>v.toLowerCase().includes(x))))}
   for(const s of document.querySelectorAll('section')){let n=0;
@@ -57,5 +59,5 @@ tag.oninput=e=>all.has(tag.value)&&(!e.inputType||e.inputType==='insertReplaceme
 tag.onkeydown=e=>{const x=tag.value.trim().toLowerCase();
   if(e.key==='Enter'&&x){const o=[...at('tags').options].map(o=>o.value);pick(o.find(v=>v.toLowerCase()===x)||o.find(v=>v.toLowerCase().includes(x)))}
   else if(e.key==='Backspace'&&!tag.value&&picked.length){picked.pop();show()}};
-q.oninput=show;show();
+q.oninput=gap.onchange=show;show();
 }</script></body></html>

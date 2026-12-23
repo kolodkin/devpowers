@@ -271,7 +271,7 @@ class View:
         >>> p = lambda layer, *tags: Promise(list(tags), "", layer, ("", 1, 1, ""))
         >>> v = View([("a/b/c", ("tests/x.py", 1, 1, ""))], [], {"a/b": p("requirements", "a", "b"), "a/b/c": p("designs", "a", "b", "c"), "a/z": p("designs", "a", "z")})
         >>> [(depth, i, flag) for depth, i, _, flag in v.tree()]
-        [(0, 'a/b', 'no test of its own, 1 of 1 below tested'), (1, 'a/b/c', ''), (0, 'a/z', 'starts here, no test')]
+        [(0, 'a/b', 'no test of its own, 1 of 1 below tested; should one name this too?'), (1, 'a/b/c', ''), (0, 'a/z', 'starts here, no test')]
         """
         top = {"requirements", "user_guide"}
         out = []
@@ -280,7 +280,7 @@ class View:
             below = [j in self.proved for j in self.stated if j.startswith(i + "/")]
             flags = ["starts here"] * (not depth and self.stated[i].layer not in top)
             if i not in self.proved:
-                flags.append(f"no test of its own, {sum(below)} of {len(below)} below tested" if below else "no test")
+                flags.append(f"no test of its own, {sum(below)} of {len(below)} below tested; should one name this too?" if below else "no test")
             out.append((depth, i, self.stated[i], ", ".join(flags)))
         return out
 
@@ -316,14 +316,14 @@ def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
         named = [f"<h3>{html.escape(path)}</h3>{items(ss)}" for path, ss in by_file(v.tests.get(i, []))]
         if i not in v.proved:
             named.append("<em>no test</em>")
-        return f"<article data-tags=\"{html.escape(i.replace('/', ','))}\"><div><code>{html.escape(i)}</code> {doc}</div><div>{''.join(named)}</div></article>"
+        return f"<article data-tags=\"{html.escape(i.replace('/', ','))}\"{'' if i in v.proved else ' data-gap'}><div><code>{html.escape(i)}</code> {doc}</div><div>{''.join(named)}</div></article>"
 
     body = "".join(
         f'<section><h2>{html.escape(title)} <small>{len(ids)}</small></h2>{"".join(map(row, ids))}</section>' for title, ids in v.sections
     )
     if v.stated:
         body = f'<section><h2>Promises <small>{len(v.stated)}</small></h2>' + "".join(
-            f'<article data-tags="{html.escape(",".join(p.tags))}"><div style="padding-left:{depth * 22}px"><code>{html.escape(", ".join(p.tags))}</code>{inline(p.text)}<br>'
+            f'<article data-tags="{html.escape(",".join(p.tags))}"{"" if i in v.proved else " data-gap"}><div style="padding-left:{depth * 22}px"><code>{html.escape(", ".join(p.tags))}</code>{inline(p.text)}<br>'
             f'<small>{html.escape(p.layer.replace("_", " "))}</small> {link(blob, p.span)}</div><div>'
             + "".join(f"<h3>{html.escape(path)}</h3>{items(ss)}" for path, ss in by_file(v.tests.get(i, [])))
             + (f"<em>{flag}</em>" if flag else "") + "</div></article>"
