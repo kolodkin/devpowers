@@ -105,26 +105,33 @@ class Promise(NamedTuple):
     span: Span
 
 
-def promises(path: str, text: str, docs_root: str) -> dict[str, Promise]:
-    r"""The one-line promises a doc states, `- **tag 1, tag 2:** description`, by the ID a test names them with.
+def promises(path: str, text: str, docs_root: str) -> list[tuple[str, Promise]]:
+    r"""The one-line promises a doc states, `- **tag 1, tag 2:** description`, each with the ID a test names it with.
 
     >>> promises("docs/arch/a.md", "- **run, next tick:** it runs\n  soon.\n- **Note, x:** no\n\n- **alone:** no", "docs")
-    {'run/next-tick': Promise(tags=['run', 'next tick'], text='it runs soon.', layer='arch', span=('docs/arch/a.md', 1, 2, 'doc L1-2'))}
+    [('run/next-tick', Promise(tags=['run', 'next tick'], text='it runs soon.', layer='arch', span=('docs/arch/a.md', 1, 2, 'doc L1-2')))]
+
+    An example in a code block is no promise; the sentence may start on the next line:
+
+    >>> [(i, p.text) for i, p in promises("docs/a/b.md", "```\n- **a, b:** shown\n```\n* **a, c:**\n  kept.", "docs")]
+    [('a/c', 'kept.')]
     """
     if not path.endswith(".md") or not path.startswith(docs_root + "/"):
-        return {}
-    out: dict[str, Promise] = {}
+        return []
+    out: list[tuple[str, Promise]] = []
     lines = text.splitlines()
+    fenced = False
     for n, line in enumerate(lines, 1):
-        if m := PROMISE.match(line):
+        fenced ^= line.lstrip().startswith("```")
+        if not fenced and (m := PROMISE.match(line)):
             end = n
             while end < len(lines) and PROMISE_MORE.match(lines[end]):
                 end += 1
             tags = m[1].split(", ")
-            words = " ".join([m[2], *(x.strip() for x in lines[n:end])])
+            words = " ".join(filter(None, [m[2], *(x.strip() for x in lines[n:end])]))
             words = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", words)  # a link is relative to its own page
             layer = path.removeprefix(docs_root + "/").split("/")[0]
-            out[promise_id(m[1])] = Promise(tags, words, layer, (path, n, end, f"doc L{n}" + (f"-{end}" if end > n else "")))
+            out.append((promise_id(m[1]), Promise(tags, words, layer, (path, n, end, f"doc L{n}" + (f"-{end}" if end > n else "")))))
     return out
 
 
@@ -133,6 +140,8 @@ def spans(path: str, text: str, docs_root: str) -> list[tuple[str, Span]]:
 
     >>> spans("docs/r/a.md", "<!-- req: x -->\nX.\n\n<!-- req: y -->\nY.\n", "docs")
     [('r/a/x', ('docs/r/a.md', 1, 2, 'doc L1-2')), ('r/a/y', ('docs/r/a.md', 4, 5, 'doc L4-5'))]
+    >>> spans("docs/r/a.md", "- **r, a, z:** a tagged statement is a promise, not a topic", "docs")
+    []
     >>> spans("tests/a.py", "# req: r/a/x, r/a/y\ndef test_z(): ...\n# req: r/a/x", "docs")
     [('r/a/x', ('tests/a.py', 1, 2, 'z')), ('r/a/y', ('tests/a.py', 1, 2, 'z')), ('r/a/x', ('tests/a.py', 3, 3, 'L3'))]
 
@@ -146,10 +155,11 @@ def spans(path: str, text: str, docs_root: str) -> list[tuple[str, Span]]:
         return []
     lines = text.splitlines()
     out: list[tuple[str, Span]] = []
+    # the tagged statements are `promises`; here, only the older markers
+    stated = {n for _, p in promises(path, text, docs_root) for n in range(p.span[1], p.span[2] + 1)}
     for n, ids in marks(path, text, docs_root).items():
-        # an older marker's ID starts with its page's path; the tagged statements are `promises`
-        ids = [i for i in ids if "/" in i and (not md or i.startswith(path.removeprefix(docs_root + "/").removesuffix(".md") + "/"))]
-        if not ids or not lines[n - 1].strip():
+        ids = [i for i in ids if "/" in i]
+        if not ids or n in stated or not lines[n - 1].strip():
             continue
         if md:
             i = ids[0]
@@ -258,10 +268,6 @@ class View:
         self.sections = [(x.replace("_", " ").capitalize(), layers[x]) for x in order]
         if orphans := sorted(self.tests.keys() - self.docs.keys() - self.stated.keys()):
             self.sections.append(("Named by a test, missing from the docs", orphans))
-        self.counts = {
-            "total": len(self.docs), "tests": len({s for ss in self.tests.values() for s in ss}),
-            "untested": len(self.docs.keys() - self.proved), "loose": len(loose),
-        }
 
         # each promise under the longest one whose tags start its own
         self.graph = nx.DiGraph()
@@ -270,6 +276,10 @@ class View:
             if above := [j for j in self.stated if i.startswith(j + "/")]:
                 self.graph.add_edge(max(above, key=len), i)
         self.uncovered = {i: why for i in self.stated if (why := self.missing(i))}
+        self.counts = {
+            "promises": len(self.stated), "total": len(self.docs), "tests": len({s for ss in self.tests.values() for s in ss}),
+            "untested": len(self.docs.keys() - self.proved) + len(self.uncovered), "loose": len(loose),
+        }
 
     def missing(self, i: str) -> str:
         """Why a promise is uncovered, empty when it is covered: a last one by a test, any other by those below it."""
@@ -396,7 +406,7 @@ def markdown(v: View, cases: Cases, repo: str, up: str) -> str:
     >>> print(markdown(v, {("tests/a.py", "test_it_works"): ["q[1]"]}, "app", ""))
     # V-model view of app
     <BLANKLINE>
-    1 topics and 1 tests, 0 topics without a test and 1 tests with no topic.
+    0 promises, 1 topics and 1 tests: 0 uncovered, and 1 tests with no topic.
     <BLANKLINE>
     ## R (1)
     <BLANKLINE>
@@ -432,7 +442,7 @@ def markdown(v: View, cases: Cases, repo: str, up: str) -> str:
     n = v.counts
     out = [
         f"# V-model view of {md_text(repo)}", "",
-        f"{n['total']} topics and {n['tests']} tests, {n['untested']} topics without a test and {n['loose']} tests with no topic.", "",
+        f"{n['promises']} promises, {n['total']} topics and {n['tests']} tests: {n['untested']} uncovered, and {n['loose']} tests with no topic.", "",
     ]
     if v.stated:
         out += [f"## Promises ({len(v.stated)})", "", v.coverage(), ""]
@@ -493,9 +503,10 @@ def main() -> None:
     found, loose = [], []
     stated: dict[str, Promise] = {}
     for path, text in files.items():
-        for i, p in promises(path, text, a.docs_root.strip("/")).items():
-            if i in stated:
-                print(f"warning: {i} is stated twice, in {stated[i].span[0]} and {path}", file=sys.stderr)
+        for i, p in promises(path, text, a.docs_root.strip("/")):
+            if i in stated:  # the same tags, or tags that differ only by a space and a hyphen
+                was = stated[i].span
+                print(f"warning: {i} is stated twice, at {was[0]}:{was[1]} and {path}:{p.span[1]}; the page shows the second", file=sys.stderr)
             stated[i] = p
         here = spans(path, text, a.docs_root.strip("/"))
         found += here
@@ -516,7 +527,8 @@ def main() -> None:
         text = markdown(view, cases, Path(top).name, "" if up == "." else up + "/")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8")
-    print(f"{out}: {len({i for i, _ in found})} topics, {len(stated)} promises, {len(loose)} tests with no topic")
+    n = view.counts
+    print(f"{out}: {n['promises']} promises, {n['total']} topics, {n['untested']} uncovered, {n['loose']} tests with no topic")
 
 
 if __name__ == "__main__":

@@ -59,8 +59,9 @@ The user's own choice of format wins over the table.
    `REPO vmodel view`, icon `list`. To refresh it, rebuild and pass the
    artifact's `slug` and live `base_version`, so the link stays the same.
 
-4. Reply with the link, or the path of `vmodel.md`, and one line: how many topics and tests, how
-   many topics have no test, and how many tests have no topic.
+4. Reply with the link, or the path of `vmodel.md`, and the script's one line: how many
+   promises and topics, how many are uncovered, and how many tests have no
+   topic. Pass on any warning it prints, such as a promise stated twice.
 
 ## How the page behaves
 

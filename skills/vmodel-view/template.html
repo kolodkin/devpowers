@@ -35,7 +35,7 @@ section:not(.grouped)>h2,.group>h3{position:sticky;top:0;z-index:1;background:va
 @media(max-width:700px){article{grid-template-columns:minmax(0,1fr)}article>div{padding-left:var(--in,0)}}
 </style></head><body>
 <header><h1>V-model view of $repo</h1>
-<p>$total topics and $tests tests on $ref at <a href="$commit_url" target="_blank" rel="noopener">$sha</a>, $untested topics without a test and $loose tests with no topic. A topic names a part of the behavior; its test names are what it promises. Each link opens the source on GitHub with the lines highlighted.</p>
+<p>$promises promises, $total topics and $tests tests on $ref at <a href="$commit_url" target="_blank" rel="noopener">$sha</a>: $untested uncovered, and $loose tests with no topic. A topic names a part of the behavior; its test names are what it promises. Each link opens the source on GitHub with the lines highlighted.</p>
 <div class="filters"><div><input id="tag" list="tags" autocomplete="off" aria-label="Filter by tag" placeholder="Filter by tag"><datalist id="tags"></datalist><div id="chips" aria-live="polite"></div></div>
 <div><input id="q" type="search" aria-label="Search text" placeholder="Search text: promise, test or file name"></div>
 <label><input id="gap" type="checkbox"> Only uncovered</label></div></header>

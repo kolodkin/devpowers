@@ -26,8 +26,8 @@ RANK = ("docs/requirements", "docs/user_guide", "docs/architecture", "docs/desig
 
 
 # a statement, `- **tag 1, tag 2:** text`: two tags tell it from any other bold bullet
-PROMISE = re.compile(r"\s*- \*\*([a-z0-9][a-z0-9 -]*(?:, [a-z0-9][a-z0-9 -]*)+):\*\*\s+(.*)")
-PROMISE_MORE = re.compile(r"\s+[^\s-]")  # its next lines
+PROMISE = re.compile(r"\s*[-*+] \*\*([a-z0-9][a-z0-9 -]*(?:, [a-z0-9][a-z0-9 -]*)+):\*\*\s*(.*)")
+PROMISE_MORE = re.compile(r"\s+(?![-*+] )\S")  # its next lines
 DOC_MARK = re.compile(r"<!--\s*req:\s*([a-z0-9-]+)\s*-->")
 TEST_MARK = re.compile(r"\breq:\s*([\w/-]+(?:\s*,\s*[\w/-]+)*)")
 TEST_PATH = re.compile(r"(^|/)(tests?|e2e|specs?)/|(^|/)test_|[._-](test|spec)\.")
@@ -53,16 +53,21 @@ def marks(path: str, text: str, docs_root: str) -> dict[int, list[str]]:
     {2: ['requirements/export/csv'], 3: ['requirements/export/csv']}
     >>> marks("docs/requirements/export.md", "- **export, csv:** a\n  CSV.\n- **Note, x:** no", "docs")
     {1: ['export/csv'], 2: ['export/csv']}
+    >>> marks("docs/requirements/export.md", "```\n- **export, csv:** an example\n```\n* **export, xls:**\n  a file.", "docs")
+    {4: ['export/xls'], 5: ['export/xls']}
     >>> marks("tests/test_x.py", "import x\n# req: requirements/a/b, requirements/a/c\ndef test(): ...", "docs")
     {2: ['requirements/a/b', 'requirements/a/c']}
     """
-    # shortcut: a "#" line inside a code fence ends a doc block, parse fences if that misleads
     out: dict[int, list[str]] = {}
-    cur, bullet = None, False
+    cur, bullet, fenced = None, False, False
     for n, line in enumerate(text.splitlines(), 1):
         if path.endswith(".md"):
+            fence = line.lstrip().startswith("```")
+            fenced ^= fence
             m = DOC_MARK.search(line)
-            if m:
+            if fenced or fence:  # an example in a code block states nothing and ends nothing
+                pass
+            elif m:
                 cur, bullet = f"{path.removeprefix(docs_root + '/').removesuffix('.md')}/{m[1]}", False
             elif path.startswith(docs_root + "/") and (m := PROMISE.match(line)):
                 cur, bullet = promise_id(m[1]), True
@@ -220,7 +225,7 @@ def main() -> None:
     for f in parse(git("diff", f"{a.base}...HEAD")):
         # shortcut: a deleted file has no HEAD text, so it lands in Non-req; read the base side if that matters
         head = subprocess.run(["git", "show", f"HEAD:{f['path']}"], capture_output=True, text=True).stdout
-        f["marks"] = marks(f["path"], head, a.docs_root)
+        f["marks"] = marks(f["path"], head, a.docs_root.strip("/"))
         if f["path"].endswith(".md") or f["marks"] or TEST_PATH.search(f["path"]):
             files.append(f)
             if not f["path"].endswith(".md"):
