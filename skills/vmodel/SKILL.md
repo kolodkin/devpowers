@@ -94,7 +94,11 @@ then one plain sentence.
 - **Tags do not follow the page's headings.** Headings order the prose; moving
   or renaming one changes no ID.
 - **The prose around the bullets explains them**: context, the why, an example.
-  It promises nothing of its own: a sentence a test should prove is a bullet.
+  Steps, links, tables and plain bullets need no tags.
+- **Guideline: if a test could prove a plain sentence, consider making it a
+  tagged bullet.** Left as prose, it never shows up as unproved. A rule that
+  needs a paragraph gets a one-line statement with the paragraph under it. The
+  writer decides; plain prose is never an error.
 
 A test names the statement in a comment directly above the test or group, in
 the language's comment syntax: tags joined by `/`, spaces as `-`, several IDs
@@ -215,6 +219,9 @@ Check three things:
    every last one of a branch a test that names it; every ID a test names
    exists in a doc. A parent with no test of its own is not a finding, unless
    its parts could pass while the whole fails.
+
+Also suggest, never require, a tagged bullet for plain prose in the diff that a
+test could prove (see "Statements and tags").
 
 Fix what fails: move a statement or test to its layer, cut the repeat and
 link up to the kept one, add the missing ID or test, or fix the dangling
