@@ -296,14 +296,14 @@ class View:
         >>> [(depth, i, orphan, view.uncovered.get(i, "")) for depth, i, _, orphan in view.tree()]
         [(0, 'a/b', False, 'below it, d'), (1, 'a/b/c', False, ''), (1, 'a/b/d', False, 'no test names it'), (0, 'a/z', True, 'no test names it'), (0, 'e/f', False, ''), (1, 'e/f/g', False, '')]
         """
-        top = {"requirements", "user_guide"}
         out = []
         for i in sorted(self.stated, key=lambda i: i.split("/")):
             depth = len(nx.ancestors(self.graph, i))
-            out.append((depth, i, self.stated[i], not depth and self.stated[i].layer not in top))
+            out.append((depth, i, self.stated[i], not depth and self.stated[i].layer not in TOP))
         return out
 
 
+TOP = {"requirements", "user_guide"}  # the names a repo may give its top layer
 MARKS = ('<span class="ok" role="img" aria-label="covered">✔</span>', '<em role="img" aria-label="uncovered">✘</em>')
 LOOSE_NOTE = "No marker names a topic for these. Unit tests carry none by design."
 
@@ -350,10 +350,15 @@ def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
                 + (f"<em>uncovered: {v.uncovered[i]}</em>" if i in v.uncovered else "" if i in v.tests else "<small>covered by the promises below</small>") + "</div></article>"
             )
 
+        def heading(tags: list[str], rows: list[tuple[int, str, Promise, bool]]) -> str:
+            layers = [p.layer for _, _, p, _ in rows]
+            layer = "Requirements" if TOP & set(layers) else layers[0].replace("_", " ").capitalize()
+            return html.escape(f"{layer}: {', '.join(tags)}")
+
         # the tree is sorted by tags, so promises that share their first two are neighbours
         body = f'<section class="grouped"><h2>Promises <small>{len(v.stated)}</small></h2><p>{v.coverage()}</p>' + "".join(
-            f'<div class="group"><h3>{html.escape(", ".join(tags))} <small></small></h3>{"".join(promise(*r) for r in rows)}</div>'
-            for tags, rows in groupby(v.tree(), key=lambda r: r[2].tags[:2])
+            f'<div class="group"><h3>{heading(tags, rows)} <small></small></h3>{"".join(promise(*r) for r in rows)}</div>'
+            for tags, rows in ((tags, list(g)) for tags, g in groupby(v.tree(), key=lambda r: r[2].tags[:2]))
         ) + "</section>" + body
     if v.loose:
         body += f'<section><h2>Tests with no topic <small>{len(v.loose)}</small></h2><p>{LOOSE_NOTE}</p>' + "".join(

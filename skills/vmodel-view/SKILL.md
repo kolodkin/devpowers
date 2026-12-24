@@ -89,7 +89,8 @@ The user's own choice of format wins over the table.
   parent promise** when it has none and is below the top layer: fine for a
   technical rule, but check for a mistyped tag. Older
   `<!-- req: slug -->` markers follow, as topics.
-- In HTML, promises are grouped under their first two tags; the header of the
+- In HTML, promises are grouped under their first two tags, headed by the
+  highest layer that states one (`Requirements: hooks, schedule`); the header of the
   group or section on screen stays at the top while scrolling.
 - HTML only: the tag filter suggests the existing tags that contain what is
   typed; pick several to keep the rows that have them all. An old ID's tags are
