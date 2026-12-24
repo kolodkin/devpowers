@@ -1,11 +1,11 @@
-"""List every topic (`req:` marker) by layer, with its doc and the names of its tests, as HTML or Markdown.
+"""List every tagged statement and older `req:` marker of a repo, with its doc and the names of its tests, as HTML or Markdown.
 
 See SKILL.md beside this file — "How the page behaves".
 
     uv run --no-project --with networkx python vmodel_view.py --html --repo-url https://github.com/OWNER/REPO
     uv run --no-project --with networkx python vmodel_view.py --md
 
-The HTML fills `template.html` via `string.Template`; markers are parsed by the vmodel-diff skill.
+The HTML fills `template.html` via `string.Template`; the docs and markers are parsed by the vmodel-diff skill.
 """
 
 from __future__ import annotations
@@ -240,7 +240,7 @@ def by_file(ss: list[Span]) -> list[tuple[str, list[Span]]]:
 
 
 class View:
-    """What both formats show: sections of topics, each with its doc and tests, then the tests with no topic."""
+    """What both formats show: the promises as a tree, sections of topics, each with its doc and tests, then the tests with no topic."""
 
     def __init__(self, found: list[tuple[str, Span]], loose: list[Span], stated: dict[str, Promise] | None = None) -> None:
         self.docs: dict[str, list[Span]] = {}
@@ -481,7 +481,7 @@ def read_repo(top: str, sha: str | None) -> dict[str, str]:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="List every topic (req: marker) and its tests, by layer.")
+    ap = argparse.ArgumentParser(description="List every tagged statement and req: marker with its tests.")
     kind = ap.add_mutually_exclusive_group(required=True)
     kind.add_argument("--html", action="store_true", help="a page of the pushed commit, linked to GitHub; needs --repo-url")
     kind.add_argument("--md", action="store_true", help="a Markdown file of the working files, linked to them")

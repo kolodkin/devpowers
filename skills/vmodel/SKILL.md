@@ -154,8 +154,8 @@ A unit test names no ID.
 
 1. **Name the entry layer: the highest one the change touches.** Anything a
    user calls, runs, sees or configures (a command, a screen, an error, a
-   default, a public API signature): requirements. Topology, a data model, a wire
-   contract, the security model: architecture. How internal components
+   default, a public API signature): requirements. Topology, a data model, a
+   wire contract, the security model: architecture. How internal components
    work together: design. Logic inside one module: implementation.
 2. **Go down, one layer at a time, from the entry to implementation.** At
    each layer above implementation:
@@ -168,9 +168,9 @@ A unit test names no ID.
      behavior under the same ID, or at a lower layer;
    - if the statement is the last of its branch, or a parent worth its own test
      (see "Which statements get a test"), write a test that names the ID and
-     fails now. A changed number or
-     default is a changed statement: its test asserts the new value. The
-     failing test may be an existing one whose assertion changes.
+     fails now. A changed number or default is a changed statement: its test
+     asserts the new value. The failing test may be an existing one whose
+     assertion changes.
 
    At implementation: edit the module's docstring or leading comment and the
    test beside the module; no ID, no marker.
@@ -242,9 +242,9 @@ behavior: no history, no proposals. Copy the shape of the nearest page, and
 end with the `shortify` checklist on the pages you touched.
 
 **IMPORTANT: one fact, one layer.** State a fact once, at the highest layer
-it belongs to: what a user can observe goes in Requirements. Lower layers carry its
-tags and add only their own detail: the rule in Architecture, the mechanism in
-Design. A sentence repeated across layers is a bug.
+it belongs to: what a user can observe goes in Requirements. Lower layers
+carry its tags and add only their own detail: the rule in Architecture, the
+mechanism in Design. A sentence repeated across layers is a bug.
 
 ## Writing a test
 
