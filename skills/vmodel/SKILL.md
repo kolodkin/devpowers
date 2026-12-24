@@ -21,8 +21,8 @@ splits the work into tasks, each task follows this skill.
                                     code
 ```
 
-Each dotted line is one pairing: an ID above implementation, the file name at
-implementation.
+Each dotted line is one pairing: by ID above implementation, by file name at
+implementation. A statement with others below it may be proved through them.
 
 ## Project skill
 
@@ -196,9 +196,9 @@ A unit test names no ID.
 
 ## Tagging grows with changes
 
-The statement a change edits gets its ID in that change, and so does any test
-that proves it directly. A new page or test file gets its ID in the change that adds
-it. A project with a checker may go further and fail any untagged page or
+The statement a change edits gets its tags in that change, and any test that
+proves it directly names them. A new page or test file is tagged in the change
+that adds it. A project with a checker may go further and fail any untagged page or
 test file; its skill says so.
 
 ## Not covered
@@ -224,7 +224,7 @@ Also suggest, never require, a tagged bullet for plain prose in the diff that a
 test could prove (see "Statements and tags").
 
 Fix what fails: move a statement or test to its layer, cut the repeat and
-link up to the kept one, add the missing ID or test, or fix the dangling
+keep the higher one, add the missing ID or test, or fix the dangling
 marker.
 
 ## Where a decision goes
@@ -242,8 +242,8 @@ behavior: no history, no proposals. Copy the shape of the nearest page, and
 end with the `shortify` checklist on the pages you touched.
 
 **IMPORTANT: one fact, one layer.** State a fact once, at the highest layer
-it belongs to: what a user can observe goes in Requirements. Lower layers link up to
-it and add only their own detail: the rule in Architecture, the mechanism in
+it belongs to: what a user can observe goes in Requirements. Lower layers carry its
+tags and add only their own detail: the rule in Architecture, the mechanism in
 Design. A sentence repeated across layers is a bug.
 
 ## Writing a test
