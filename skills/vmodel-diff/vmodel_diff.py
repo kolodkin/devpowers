@@ -16,6 +16,7 @@ import html
 import re
 import string
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 
 TEMPLATE = Path(__file__).with_name("template.html")
@@ -42,36 +43,57 @@ def promise_id(tags: str) -> str:
     return tags.replace(", ", "/").replace(" ", "-")
 
 
-def marks(path: str, text: str, docs_root: str) -> dict[int, list[str]]:
-    r"""Line number -> requirement IDs to highlight there (devpowers:vmodel markers).
+def statements(path: str, text: str, docs_root: str) -> Iterator[tuple[int, int, re.Match[str]]]:
+    r"""(first line, last line, `PROMISE` match) of each tagged statement of a doc; an example in a code block is none.
 
-    A doc's statement is one tagged bullet; an older one runs from its marker to
-    the next marker or heading. A
-    test file highlights only the marker line, since a test's end is per-language.
+    >>> [(a, b, m[1]) for a, b, m in statements("docs/r/x.md", "```\n- **a, b:** shown\n```\n* **a, c:**\n  kept.\n```\ncode\n```", "docs")]
+    [(4, 5, 'a, c')]
+    """
+    if not path.endswith(".md") or not path.startswith(docs_root + "/"):
+        return
+    lines = text.splitlines()
+    fenced = False
+    for n, line in enumerate(lines, 1):
+        fenced ^= line.lstrip().startswith("```")
+        if not fenced and (m := PROMISE.match(line)):
+            end = n
+            while end < len(lines) and PROMISE_MORE.match(lines[end]) and not lines[end].lstrip().startswith("```"):
+                end += 1
+            yield n, end, m
+
+
+def marks(path: str, text: str, docs_root: str, tagged: bool = True) -> dict[int, list[str]]:
+    r"""Line number -> requirement IDs to highlight there (devpowers:vmodel).
+
+    A doc's tagged statement is its bullet; an older one runs from its marker to
+    the next marker, statement or heading. `tagged=False` leaves the statements out.
+    A test file highlights only the marker line, since a test's end is per-language.
 
     >>> marks("docs/requirements/export.md", "# Export\n<!-- req: csv -->\nA CSV.\n## Other\ntext", "docs")
     {2: ['requirements/export/csv'], 3: ['requirements/export/csv']}
     >>> marks("docs/requirements/export.md", "- **export, csv:** a\n  CSV.\n- **Note, x:** no", "docs")
     {1: ['export/csv'], 2: ['export/csv']}
-    >>> marks("docs/requirements/export.md", "```\n- **export, csv:** an example\n```\n* **export, xls:**\n  a file.", "docs")
-    {4: ['export/xls'], 5: ['export/xls']}
+    >>> marks("docs/requirements/export.md", "<!-- req: csv -->\nA CSV.\n- **export, xls:** a file.", "docs", tagged=False)
+    {1: ['requirements/export/csv'], 2: ['requirements/export/csv']}
     >>> marks("tests/test_x.py", "import x\n# req: requirements/a/b, requirements/a/c\ndef test(): ...", "docs")
     {2: ['requirements/a/b', 'requirements/a/c']}
     """
     out: dict[int, list[str]] = {}
-    cur, bullet, fenced = None, False, False
+    stated = {n: promise_id(m[1]) for a, b, m in statements(path, text, docs_root) for n in range(a, b + 1)}
+    cur, fenced = None, False
     for n, line in enumerate(text.splitlines(), 1):
         if path.endswith(".md"):
             fence = line.lstrip().startswith("```")
             fenced ^= fence
-            m = DOC_MARK.search(line)
-            if fenced or fence:  # an example in a code block states nothing and ends nothing
+            if n in stated:
+                cur = None
+                if tagged:
+                    out[n] = [stated[n]]
+            elif fenced or fence:  # a line of a code block starts and ends nothing
                 pass
-            elif m:
-                cur, bullet = f"{path.removeprefix(docs_root + '/').removesuffix('.md')}/{m[1]}", False
-            elif path.startswith(docs_root + "/") and (m := PROMISE.match(line)):
-                cur, bullet = promise_id(m[1]), True
-            elif line.startswith("#") or (bullet and not PROMISE_MORE.match(line)):
+            elif m := DOC_MARK.search(line):
+                cur = f"{path.removeprefix(docs_root + '/').removesuffix('.md')}/{m[1]}"
+            elif line.startswith("#"):
                 cur = None
             if cur:
                 out[n] = [cur]

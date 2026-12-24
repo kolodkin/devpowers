@@ -42,11 +42,11 @@ section:not(.grouped)>h2,.group>h3{position:sticky;top:0;z-index:1;background:va
 <main>$body</main>
 <script>{
 const at=i=>document.getElementById(i),q=at('q'),gap=at('gap'),tag=at('tag'),chips=at('chips'),picked=[];
-const rows=[...document.querySelectorAll('article')],tagsOf=new Map(rows.map(r=>[r,r.dataset.tags?r.dataset.tags.split(','):[]]));
+const rows=[...document.querySelectorAll('article')],tagsOf=new Map(rows.map(r=>[r,r.dataset.tags?r.dataset.tags.split(','):[]])),textOf=new Map(rows.map(r=>[r,r.textContent.toLowerCase()]));
 const all=new Set([...tagsOf.values()].flat());
 // every picked tag, plus a tag containing what is typed, plus the text
 function show(){const t=q.value.trim().toLowerCase(),x=tag.value.trim().toLowerCase(),left=new Set();
-  for(const r of rows){const g=tagsOf.get(r),base=picked.every(p=>g.includes(p))&&(!gap.checked||'gap' in r.dataset)&&r.textContent.toLowerCase().includes(t);
+  for(const r of rows){const g=tagsOf.get(r),base=picked.every(p=>g.includes(p))&&(!gap.checked||'gap' in r.dataset)&&textOf.get(r).includes(t);
     if(base)g.forEach(v=>left.add(v));
     r.hidden=!(base&&(!x||g.some(v=>v.toLowerCase().includes(x))))}
   for(const s of document.querySelectorAll('section,.group')){let n=0;

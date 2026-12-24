@@ -25,7 +25,7 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vmodel-diff"))
 import networkx as nx  # noqa: E402
-from vmodel_diff import PROMISE, PROMISE_MORE, RANK, TEST_PATH, git, marks, promise_id  # noqa: E402
+from vmodel_diff import RANK, TEST_PATH, git, marks, promise_id, statements  # noqa: E402
 
 TEMPLATE = Path(__file__).with_name("template.html")
 LAYERS = [r.removeprefix("docs/") for r in RANK]
@@ -116,22 +116,13 @@ def promises(path: str, text: str, docs_root: str) -> list[tuple[str, Promise]]:
     >>> [(i, p.text) for i, p in promises("docs/a/b.md", "```\n- **a, b:** shown\n```\n* **a, c:**\n  kept.", "docs")]
     [('a/c', 'kept.')]
     """
-    if not path.endswith(".md") or not path.startswith(docs_root + "/"):
-        return []
-    out: list[tuple[str, Promise]] = []
+    out = []
     lines = text.splitlines()
-    fenced = False
-    for n, line in enumerate(lines, 1):
-        fenced ^= line.lstrip().startswith("```")
-        if not fenced and (m := PROMISE.match(line)):
-            end = n
-            while end < len(lines) and PROMISE_MORE.match(lines[end]):
-                end += 1
-            tags = m[1].split(", ")
-            words = " ".join(filter(None, [m[2], *(x.strip() for x in lines[n:end])]))
-            words = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", words)  # a link is relative to its own page
-            layer = path.removeprefix(docs_root + "/").split("/")[0]
-            out.append((promise_id(m[1]), Promise(tags, words, layer, (path, n, end, f"doc L{n}" + (f"-{end}" if end > n else "")))))
+    for n, end, m in statements(path, text, docs_root):
+        words = " ".join(filter(None, [m[2], *(x.strip() for x in lines[n:end])]))
+        words = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", words)  # a link is relative to its own page
+        layer = path.removeprefix(docs_root + "/").split("/")[0]
+        out.append((promise_id(m[1]), Promise(m[1].split(", "), words, layer, (path, n, end, f"doc L{n}" + (f"-{end}" if end > n else "")))))
     return out
 
 
@@ -156,10 +147,9 @@ def spans(path: str, text: str, docs_root: str) -> list[tuple[str, Span]]:
     lines = text.splitlines()
     out: list[tuple[str, Span]] = []
     # the tagged statements are `promises`; here, only the older markers
-    stated = {n for _, p in promises(path, text, docs_root) for n in range(p.span[1], p.span[2] + 1)}
-    for n, ids in marks(path, text, docs_root).items():
+    for n, ids in marks(path, text, docs_root, tagged=False).items():
         ids = [i for i in ids if "/" in i]
-        if not ids or n in stated or not lines[n - 1].strip():
+        if not ids or not lines[n - 1].strip():
             continue
         if md:
             i = ids[0]
@@ -313,7 +303,7 @@ class View:
         return out
 
 
-TOP = {"requirements", "user_guide"}  # the names a repo may give its top layer
+TOP = set(LAYERS[:2])  # the names a repo may give its top layer
 MARKS = ('<span class="ok" role="img" aria-label="covered">✔</span>', '<em role="img" aria-label="uncovered">✘</em>')
 LOOSE_NOTE = "No marker names a topic for these. Unit tests carry none by design."
 
@@ -341,23 +331,30 @@ def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
             out += f"<li>{link(blob, s)}{fold if ids else ''}</li>"
         return f"<ul>{out}</ul>"
 
+    def tests_of(i: str) -> str:
+        return "".join(f"<h3>{html.escape(path)}</h3>{items(ss)}" for path, ss in by_file(v.tests.get(i, [])))
+
     def row(i: str) -> str:
         doc = " ".join(link(blob, s) for s in v.docs.get(i, [])) or "<em>no doc</em>"
-        named = [f"<h3>{html.escape(path)}</h3>{items(ss)}" for path, ss in by_file(v.tests.get(i, []))]
-        if i not in v.proved:
-            named.append("<em>uncovered</em>")
-        return f"<article data-tags=\"{html.escape(i.replace('/', ','))}\"{'' if i in v.proved else ' data-gap'}><div><code>{html.escape(i)}</code> {doc}</div><div>{''.join(named)}</div></article>"
+        gap = "" if i in v.proved else "<em>uncovered</em>"
+        tags = html.escape(i.replace("/", ","))
+        return f'<article data-tags="{tags}"{" data-gap" if gap else ""}><div><code>{html.escape(i)}</code> {doc}</div><div>{tests_of(i)}{gap}</div></article>'
 
     body = "".join(
         f'<section><h2>{html.escape(title)} <small>{len(ids)}</small></h2>{"".join(map(row, ids))}</section>' for title, ids in v.sections
     )
     if v.stated:
         def promise(depth: int, i: str, p: Promise, orphan: bool) -> str:
+            gap = v.uncovered.get(i)
+            if gap:
+                note = f"<em>uncovered: {gap}</em>"
+            else:
+                note = "" if i in v.tests else "<small>covered by the promises below</small>"
             return (
-                f'<article style="--in:{depth * 22}px" data-tags="{html.escape(",".join(p.tags))}"{" data-gap" if i in v.uncovered else ""}><div><code>{MARKS[i in v.uncovered]} {html.escape(", ".join(p.tags))}</code>{inline(p.text)}<br>'
-                f'<small>{html.escape(p.layer.replace("_", " "))}</small> {link(blob, p.span)}{" <small>· no parent promise</small>" * orphan}</div><div>'
-                + "".join(f"<h3>{html.escape(path)}</h3>{items(ss)}" for path, ss in by_file(v.tests.get(i, [])))
-                + (f"<em>uncovered: {v.uncovered[i]}</em>" if i in v.uncovered else "" if i in v.tests else "<small>covered by the promises below</small>") + "</div></article>"
+                f'<article style="--in:{depth * 22}px" data-tags="{html.escape(",".join(p.tags))}"{" data-gap" if gap else ""}>'
+                f'<div><code>{MARKS[bool(gap)]} {html.escape(", ".join(p.tags))}</code>{inline(p.text)}<br>'
+                f'<small>{html.escape(p.layer.replace("_", " "))}</small> {link(blob, p.span)}{" <small>· no parent promise</small>" * orphan}</div>'
+                f"<div>{tests_of(i)}{note}</div></article>"
             )
 
         def heading(tags: list[str], rows: list[tuple[int, str, Promise, bool]]) -> str:
@@ -431,12 +428,12 @@ def markdown(v: View, cases: Cases, repo: str, up: str) -> str:
         path, a, b, label = s
         return f"[{md_text(label)}]({quote(up + path)}#L{a}{f'-L{b}' if b > a else ''})"
 
-    def items(ss: list[Span]) -> list[str]:
+    def items(ss: list[Span], pad: str = "") -> list[str]:
         out = []
         for path, group in by_file(ss):
-            out.append(f"- `{path}`")
+            out.append(f"{pad}- `{path}`")
             for s in group:
-                out += [f"  - {to(s)}", *(f"    - {md_text(c)}" for c in case_ids(cases, s))]
+                out += [f"{pad}  - {to(s)}", *(f"{pad}    - {md_text(c)}" for c in case_ids(cases, s))]
         return out
 
     n = v.counts
@@ -449,7 +446,7 @@ def markdown(v: View, cases: Cases, repo: str, up: str) -> str:
         for depth, i, p, orphan in v.tree():
             pad = "  " * depth
             out.append(f"{pad}- {'✘' if i in v.uncovered else '✔'} **{', '.join(p.tags)}:** {p.text} {to(p.span)} _{md_text(p.layer)}_" + " · no parent promise" * orphan + (f" **uncovered: {v.uncovered[i]}**" if i in v.uncovered else ""))
-            out += [f"{pad}  - _test:_ {to(s)}" for s in v.tests.get(i, [])]
+            out += items(v.tests.get(i, []), pad + "  ")
         out.append("")
     for title, ids in v.sections:
         out += [f"## {title} ({len(ids)})", ""]
@@ -463,7 +460,7 @@ def markdown(v: View, cases: Cases, repo: str, up: str) -> str:
 
 def read_repo(top: str, sha: str | None) -> dict[str, str]:
     """Text of each file with a marker or readable tests: at commit `sha`, or as on disk, new files included."""
-    find = ["-E", "-e", r"req:|^ *- \*\*[a-z0-9 -]+, "]
+    find = ["-E", "-e", r"req:|^\s*[-*+] \*\*[a-z0-9 -]+, "]  # a marker, or what may be a tagged statement
     where = [*find, sha] if sha else ["--untracked", *find]
     grep = subprocess.run(["git", "-C", top, "grep", "-zlI", *where], capture_output=True, text=True)
     if grep.returncode > 1:  # 1 is "no match"
@@ -500,15 +497,16 @@ def main() -> None:
     if sha and not git("branch", "-r", "--contains", sha).strip():
         print(f"warning: {sha[:7]} is on no remote branch, so its links will 404 until it is pushed", file=sys.stderr)
     files = read_repo(top, sha)
+    docs_root = a.docs_root.strip("/")
     found, loose = [], []
     stated: dict[str, Promise] = {}
     for path, text in files.items():
-        for i, p in promises(path, text, a.docs_root.strip("/")):
+        for i, p in promises(path, text, docs_root):
             if i in stated:  # the same tags, or tags that differ only by a space and a hyphen
                 was = stated[i].span
                 print(f"warning: {i} is stated twice, at {was[0]}:{was[1]} and {path}:{p.span[1]}; the page shows the second", file=sys.stderr)
             stated[i] = p
-        here = spans(path, text, a.docs_root.strip("/"))
+        here = spans(path, text, docs_root)
         found += here
         if is_code(path):
             loose += untagged(path, text, {s[2] for _, s in here})
