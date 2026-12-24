@@ -460,7 +460,7 @@ def markdown(v: View, cases: Cases, repo: str, up: str) -> str:
 
 def read_repo(top: str, sha: str | None) -> dict[str, str]:
     """Text of each file with a marker or readable tests: at commit `sha`, or as on disk, new files included."""
-    find = ["-E", "-e", r"req:|^\s*[-*+] \*\*[a-z0-9 -]+, "]  # a marker, or what may be a tagged statement
+    find = ["-E", "-e", r"req:|^[[:space:]]*[-*+] \*\*[a-z0-9 -]+, "]  # a marker, or what may be a tagged statement
     where = [*find, sha] if sha else ["--untracked", *find]
     grep = subprocess.run(["git", "-C", top, "grep", "-zlI", *where], capture_output=True, text=True)
     if grep.returncode > 1:  # 1 is "no match"
