@@ -60,13 +60,15 @@ def named_ids(line: str) -> list[str]:
 def statements(path: str, text: str, docs_root: str) -> Iterator[tuple[int, int, re.Match[str]]]:
     r"""(first line, last line, `STATED` match) of each tagged statement of a doc.
 
-    A statement is the bullet, paragraph or table row its marker sits in, anywhere; an example in a code block is none:
+    A statement is the bullet, paragraph or table row its marker sits in, anywhere; an example in a code block or in inline code is none:
 
     >>> doc = "Intro.\n\n- A file <!-- req: a, b: csv download -->\n  downloads.\n- Plain.\n\n| CPU | 10 s <!-- req: a, c --> |\n```\n<!-- req: a, d -->\n```"
     >>> [(first, last, m[1], m[2]) for first, last, m in statements("docs/r/x.md", doc, "docs")]
     [(3, 4, 'a, b', 'csv download'), (7, 7, 'a, c', None)]
     >>> [(first, last, m[1]) for first, last, m in statements("docs/r/x.md", "<!-- req: a, b -->\nOne. <!-- req: a, c -->\n\nOther.", "docs")]
     [(1, 2, 'a, b'), (1, 2, 'a, c')]
+    >>> list(statements("docs/r/x.md", "Write `<!-- req: a, b -->` after it.", "docs"))
+    []
     """
     if not path.endswith(".md") or not path.startswith(docs_root + "/"):
         return
@@ -82,6 +84,8 @@ def statements(path: str, text: str, docs_root: str) -> Iterator[tuple[int, int,
         if fenced or fence:
             continue
         for m in STATED.finditer(line):
+            if line[: m.start()].count("`") % 2:  # an example in inline code
+                continue
             first = last = n
             if not line.lstrip().startswith("|"):  # a table row is one line
                 while first > 1 and more(first - 1) and lines[first - 2].strip() and not lines[first - 2].lstrip().startswith(("#", "|", "```")):
