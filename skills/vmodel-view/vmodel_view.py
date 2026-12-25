@@ -105,7 +105,7 @@ class Promise(NamedTuple):
 
 
 def promises(path: str, text: str, docs_root: str) -> list[tuple[str, Promise]]:
-    r"""The promises a doc states, each with its ID: a statement that ends with `<!-- req: tag 1, tag 2: description -->`.
+    r"""The promises a doc states, each with its ID: a statement marked `<!-- req: tag 1, tag 2: description -->`.
 
     The text shown is the marker's description, or without one the statement as the page shows it:
 

@@ -71,7 +71,7 @@ docs/
 ## Statements and tags
 
 A statement above implementation is a sentence, bullet or table row in its doc
-of record. A hidden marker ends it: its tags, then a few words that name it.
+of record. A hidden marker in it gives its tags, then a few words that name it.
 
 ```md
 - You can download the current result as CSV. <!-- req: export, csv: download the result as CSV -->
@@ -80,9 +80,9 @@ of record. A hidden marker ends it: its tags, then a few words that name it.
 The rendered page shows only the sentence; the marker shows in the source, in a
 diff and in `vmodel-view`, which lists the statement by its description.
 
-- **The marker comes last**, after the statement's final word: at the start of
-  a line it would stop Markdown formatting that line. It covers the bullet,
-  paragraph or table row it ends.
+- **The writer places the marker**, anywhere in the bullet, paragraph or
+  table row it marks, or on a line of its own directly above. At the very
+  start of a line of text, Markdown stops formatting that line.
 - **The tags are the ID**: at least two, lowercase, from general to specific,
   and unique across the docs. Never reword tags a test names.
 - **The description is a label, not a second statement**: a few words, so it

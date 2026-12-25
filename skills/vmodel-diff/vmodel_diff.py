@@ -60,36 +60,41 @@ def named_ids(line: str) -> list[str]:
 def statements(path: str, text: str, docs_root: str) -> Iterator[tuple[int, int, re.Match[str]]]:
     r"""(first line, last line, `STATED` match) of each tagged statement of a doc.
 
-    A statement is the bullet, paragraph or table row that its marker ends; an example in a code block is none:
+    A statement is the bullet, paragraph or table row its marker sits in, anywhere; an example in a code block is none:
 
-    >>> doc = "Intro.\n\n- A file\n  downloads. <!-- req: a, b: csv download -->\n- Plain.\n\n| CPU | 10 s <!-- req: a, c --> |\n```\n<!-- req: a, d -->\n```"
+    >>> doc = "Intro.\n\n- A file <!-- req: a, b: csv download -->\n  downloads.\n- Plain.\n\n| CPU | 10 s <!-- req: a, c --> |\n```\n<!-- req: a, d -->\n```"
     >>> [(first, last, m[1], m[2]) for first, last, m in statements("docs/r/x.md", doc, "docs")]
     [(3, 4, 'a, b', 'csv download'), (7, 7, 'a, c', None)]
+    >>> [(first, last, m[1]) for first, last, m in statements("docs/r/x.md", "<!-- req: a, b -->\nOne. <!-- req: a, c -->\n\nOther.", "docs")]
+    [(1, 2, 'a, b'), (1, 2, 'a, c')]
     """
     if not path.endswith(".md") or not path.startswith(docs_root + "/"):
         return
     lines = text.splitlines()
-    fenced, before = False, 0
+
+    def more(i: int) -> bool:  # line i (from 0) carries on the block of the line above it
+        return i < len(lines) and bool(lines[i].strip()) and not BULLET.match(lines[i]) and not lines[i].lstrip().startswith(("#", "|", "```"))
+
+    fenced = False
     for n, line in enumerate(lines, 1):
         fence = line.lstrip().startswith("```")
         fenced ^= fence
-        if fenced or fence or not (m := STATED.search(line)):
+        if fenced or fence:
             continue
-        first = n
-        if not line.lstrip().startswith("|"):  # a table row is one line; anything else runs back to its start
-            while first - 1 > before and not BULLET.match(lines[first - 1]):
-                above = lines[first - 2]
-                if not above.strip() or above.lstrip().startswith(("#", "|", "```")):
-                    break
-                first -= 1
-        before = n
-        yield first, n, m
+        for m in STATED.finditer(line):
+            first = last = n
+            if not line.lstrip().startswith("|"):  # a table row is one line
+                while first > 1 and more(first - 1) and lines[first - 2].strip() and not lines[first - 2].lstrip().startswith(("#", "|", "```")):
+                    first -= 1
+                while more(last):
+                    last += 1
+            yield first, last, m
 
 
 def marks(path: str, text: str, docs_root: str, tagged: bool = True) -> dict[int, list[str]]:
     r"""Line number -> requirement IDs to highlight there (devpowers:vmodel).
 
-    A doc's tagged statement runs back from its marker to its start; an older one
+    A doc's tagged statement is the block its marker sits in; an older one
     runs from its marker to the next marker, statement or heading. `tagged=False` leaves the statements out.
     A test file highlights only the marker line, since a test's end is per-language.
 
@@ -103,7 +108,10 @@ def marks(path: str, text: str, docs_root: str, tagged: bool = True) -> dict[int
     {2: ['requirements/a/b', 'requirements/a/c']}
     """
     out: dict[int, list[str]] = {}
-    stated = {n: promise_id(m[1]) for a, b, m in statements(path, text, docs_root) for n in range(a, b + 1)}
+    stated: dict[int, list[str]] = {}
+    for a, b, m in statements(path, text, docs_root):
+        for n in range(a, b + 1):
+            stated.setdefault(n, []).append(promise_id(m[1]))
     cur, fenced = None, False
     for n, line in enumerate(text.splitlines(), 1):
         if path.endswith(".md"):
@@ -112,7 +120,7 @@ def marks(path: str, text: str, docs_root: str, tagged: bool = True) -> dict[int
             if n in stated:
                 cur = None
                 if tagged:
-                    out[n] = [stated[n]]
+                    out[n] = stated[n]
             elif fenced or fence:  # a line of a code block starts and ends nothing
                 pass
             elif m := DOC_MARK.search(line):
