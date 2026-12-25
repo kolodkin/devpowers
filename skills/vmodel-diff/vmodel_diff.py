@@ -26,10 +26,11 @@ TEMPLATE = Path(__file__).with_name("template.html")
 RANK = ("docs/requirements", "docs/user_guide", "docs/architecture", "docs/designs")
 
 
-# a statement, `- **tag 1, tag 2:** text`: two tags tell it from any other bold bullet
-TAGS = r"[a-z0-9][a-z0-9 -]*(?:, [a-z0-9][a-z0-9 -]*)+"
-PROMISE = re.compile(rf"\s*[-*+] \*\*({TAGS}):\*\*\s*(.*)")
-PROMISE_MORE = re.compile(r"\s+(?![-*+] )\S")  # its next lines
+# a statement ends with a hidden `<!-- req: tag 1, tag 2: short description -->`; two tags tell it from an older marker
+TAG = r"[a-z0-9]+(?:[ -][a-z0-9]+)*"
+TAGS = rf"{TAG}(?:, {TAG})+"
+STATED = re.compile(rf"<!--\s*req:\s*({TAGS})(?::\s*(.*?))?\s*-->")
+BULLET = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
 DOC_MARK = re.compile(r"<!--\s*req:\s*([a-z0-9-]+)\s*-->")
 TAG_MARK = re.compile(rf"\s*(?:#|//|--|/?\*+)\s*req:\s*({TAGS})\s*(?:\*/)?$")  # a statement's tags as written
 TEST_MARK = re.compile(r"\breq:\s*([\w/-]+(?:\s*,\s*[\w/-]+)*)")
@@ -57,36 +58,46 @@ def named_ids(line: str) -> list[str]:
 
 
 def statements(path: str, text: str, docs_root: str) -> Iterator[tuple[int, int, re.Match[str]]]:
-    r"""(first line, last line, `PROMISE` match) of each tagged statement of a doc; an example in a code block is none.
+    r"""(first line, last line, `STATED` match) of each tagged statement of a doc.
 
-    >>> [(a, b, m[1]) for a, b, m in statements("docs/r/x.md", "```\n- **a, b:** shown\n```\n* **a, c:**\n  kept.\n```\ncode\n```", "docs")]
-    [(4, 5, 'a, c')]
+    A statement is the bullet, paragraph or table row that its marker ends; an example in a code block is none:
+
+    >>> doc = "Intro.\n\n- A file\n  downloads. <!-- req: a, b: csv download -->\n- Plain.\n\n| CPU | 10 s <!-- req: a, c --> |\n```\n<!-- req: a, d -->\n```"
+    >>> [(first, last, m[1], m[2]) for first, last, m in statements("docs/r/x.md", doc, "docs")]
+    [(3, 4, 'a, b', 'csv download'), (7, 7, 'a, c', None)]
     """
     if not path.endswith(".md") or not path.startswith(docs_root + "/"):
         return
     lines = text.splitlines()
-    fenced = False
+    fenced, before = False, 0
     for n, line in enumerate(lines, 1):
-        fenced ^= line.lstrip().startswith("```")
-        if not fenced and (m := PROMISE.match(line)):
-            end = n
-            while end < len(lines) and PROMISE_MORE.match(lines[end]) and not lines[end].lstrip().startswith("```"):
-                end += 1
-            yield n, end, m
+        fence = line.lstrip().startswith("```")
+        fenced ^= fence
+        if fenced or fence or not (m := STATED.search(line)):
+            continue
+        first = n
+        if not line.lstrip().startswith("|"):  # a table row is one line; anything else runs back to its start
+            while first - 1 > before and not BULLET.match(lines[first - 1]):
+                above = lines[first - 2]
+                if not above.strip() or above.lstrip().startswith(("#", "|", "```")):
+                    break
+                first -= 1
+        before = n
+        yield first, n, m
 
 
 def marks(path: str, text: str, docs_root: str, tagged: bool = True) -> dict[int, list[str]]:
     r"""Line number -> requirement IDs to highlight there (devpowers:vmodel).
 
-    A doc's tagged statement is its bullet; an older one runs from its marker to
-    the next marker, statement or heading. `tagged=False` leaves the statements out.
+    A doc's tagged statement runs back from its marker to its start; an older one
+    runs from its marker to the next marker, statement or heading. `tagged=False` leaves the statements out.
     A test file highlights only the marker line, since a test's end is per-language.
 
     >>> marks("docs/requirements/export.md", "# Export\n<!-- req: csv -->\nA CSV.\n## Other\ntext", "docs")
     {2: ['requirements/export/csv'], 3: ['requirements/export/csv']}
-    >>> marks("docs/requirements/export.md", "- **export, csv:** a\n  CSV.\n- **Note, x:** no", "docs")
+    >>> marks("docs/requirements/export.md", "- A CSV\n  downloads. <!-- req: export, csv: csv download -->\n- A note.", "docs")
     {1: ['export/csv'], 2: ['export/csv']}
-    >>> marks("docs/requirements/export.md", "<!-- req: csv -->\nA CSV.\n- **export, xls:** a file.", "docs", tagged=False)
+    >>> marks("docs/requirements/export.md", "<!-- req: csv -->\nA CSV.\n- A file. <!-- req: export, xls -->", "docs", tagged=False)
     {1: ['requirements/export/csv'], 2: ['requirements/export/csv']}
     >>> marks("tests/test_x.py", "import x\n# req: requirements/a/b, requirements/a/c\ndef test(): ...", "docs")
     {2: ['requirements/a/b', 'requirements/a/c']}

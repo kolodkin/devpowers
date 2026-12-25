@@ -75,7 +75,7 @@ the publishing session wakes with the artifact and the thread.
   - **Req diff**: files that name a requirement. A second dropdown picks one
     requirement seen in the diff, or all: it narrows the page to the files
     naming that requirement anywhere and highlights it. In a doc the highlight runs
-    over the tagged statement (`- **tag 1, tag 2:** text`), or from an older
+    over the statement its marker ends (`<!-- req: tag 1, tag 2: ... -->`), or from an older
     `req:` marker to the next marker or heading; in a test it is the marker
     line only.
   - **Non-req diff**: docs and tests that name no requirement.

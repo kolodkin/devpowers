@@ -25,7 +25,7 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vmodel-diff"))
 import networkx as nx  # noqa: E402
-from vmodel_diff import RANK, TEST_PATH, git, marks, named_ids, promise_id, statements  # noqa: E402
+from vmodel_diff import BULLET, RANK, STATED, TEST_PATH, git, marks, named_ids, promise_id, statements  # noqa: E402
 
 TEMPLATE = Path(__file__).with_name("template.html")
 LAYERS = [r.removeprefix("docs/") for r in RANK]
@@ -105,21 +105,23 @@ class Promise(NamedTuple):
 
 
 def promises(path: str, text: str, docs_root: str) -> list[tuple[str, Promise]]:
-    r"""The one-line promises a doc states, `- **tag 1, tag 2:** description`, each with its ID.
+    r"""The promises a doc states, each with its ID: a statement that ends with `<!-- req: tag 1, tag 2: description -->`.
 
-    >>> promises("docs/arch/a.md", "- **run, next tick:** it runs\n  soon.\n- **Note, x:** no\n\n- **alone:** no", "docs")
-    [('run/next-tick', Promise(tags=['run', 'next tick'], text='it runs soon.', layer='arch', span=('docs/arch/a.md', 1, 2, 'doc L1-2')))]
+    The text shown is the marker's description, or without one the statement as the page shows it:
 
-    An example in a code block is no promise; the sentence may start on the next line:
-
-    >>> [(i, p.text) for i, p in promises("docs/a/b.md", "```\n- **a, b:** shown\n```\n* **a, c:**\n  kept.", "docs")]
-    [('a/c', 'kept.')]
+    >>> promises("docs/arch/a.md", "- It runs\n  [soon](x.md). <!-- req: run, next tick: runs on the next tick -->\n- A note.", "docs")
+    [('run/next-tick', Promise(tags=['run', 'next tick'], text='runs on the next tick', layer='arch', span=('docs/arch/a.md', 1, 2, 'doc L1-2')))]
+    >>> [(i, p.text) for i, p in promises("docs/a/b.md", "| CPU | 10 s <!-- req: a, cpu --> |\n\n- It runs\n  [soon](x.md). <!-- req: a, c -->", "docs")]
+    [('a/cpu', 'CPU 10 s'), ('a/c', 'It runs soon.')]
     """
     out = []
     lines = text.splitlines()
     for n, end, m in statements(path, text, docs_root):
-        words = " ".join(filter(None, [m[2], *(x.strip() for x in lines[n:end])]))
-        words = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", words)  # a link is relative to its own page
+        words = m[2]
+        if not words:
+            words = " ".join(BULLET.sub("", STATED.sub("", x), 1).strip() for x in lines[n - 1 : end])
+            words = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", words)  # a link is relative to its own page
+            words = " ".join(words.replace("|", " ").split())
         layer = path.removeprefix(docs_root + "/").split("/")[0]
         out.append((promise_id(m[1]), Promise(m[1].split(", "), words, layer, (path, n, end, f"doc L{n}" + (f"-{end}" if end > n else "")))))
     return out
@@ -130,7 +132,7 @@ def spans(path: str, text: str, docs_root: str) -> list[tuple[str, Span]]:
 
     >>> spans("docs/r/a.md", "<!-- req: x -->\nX.\n\n<!-- req: y -->\nY.\n", "docs")
     [('r/a/x', ('docs/r/a.md', 1, 2, 'doc L1-2')), ('r/a/y', ('docs/r/a.md', 4, 5, 'doc L4-5'))]
-    >>> spans("docs/r/a.md", "- **r, a, z:** a tagged statement is a promise, not a topic", "docs")
+    >>> spans("docs/r/a.md", "- A tagged statement is a promise, not a topic. <!-- req: r, a, z -->", "docs")
     []
     >>> spans("tests/a.py", "# req: r/a/x, r/a/y\ndef test_z(): ...\n# req: r/a/x", "docs")
     [('r/a/x', ('tests/a.py', 1, 2, 'z')), ('r/a/y', ('tests/a.py', 1, 2, 'z')), ('r/a/x', ('tests/a.py', 3, 3, 'L3'))]
@@ -461,7 +463,7 @@ def markdown(v: View, cases: Cases, repo: str, up: str) -> str:
 
 def read_repo(top: str, sha: str | None) -> dict[str, str]:
     """Text of each file with a marker or readable tests: at commit `sha`, or as on disk, new files included."""
-    find = ["-E", "-e", r"req:|^[[:space:]]*[-*+] \*\*[a-z0-9 -]+, "]  # a marker, or what may be a tagged statement
+    find = ["-e", "req:"]
     where = [*find, sha] if sha else ["--untracked", *find]
     grep = subprocess.run(["git", "-C", top, "grep", "-zlI", *where], capture_output=True, text=True)
     if grep.returncode > 1:  # 1 is "no match"

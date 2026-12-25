@@ -70,22 +70,30 @@ docs/
 
 ## Statements and tags
 
-A statement above implementation is one bullet in its doc of record: its tags,
-then one plain sentence.
+A statement above implementation is a sentence, bullet or table row in its doc
+of record. A hidden marker ends it: its tags, then a few words that name it.
 
 ```md
-- **export, csv:** a user can download the current result as CSV.
+- You can download the current result as CSV. <!-- req: export, csv: download the result as CSV -->
 ```
 
+The rendered page shows only the sentence; the marker shows in the source, in a
+diff and in `vmodel-view`, which lists the statement by its description.
+
+- **The marker comes last**, after the statement's final word: at the start of
+  a line it would stop Markdown formatting that line. It covers the bullet,
+  paragraph or table row it ends.
 - **The tags are the ID**: at least two, lowercase, from general to specific,
   and unique across the docs. Never reword tags a test names.
+- **The description is a label, not a second statement**: a few words, so it
+  cannot drift from the sentence. The sentence is what a test proves.
 - **A lower statement keeps its parent's tags and adds its own**, so the tags
   are the only link between layers:
 
   ```
-  Requirements   export, csv: a user can download the current result as CSV
-  Architecture   export, csv, streaming: the rows are streamed, never held whole
-  Design         export, csv, streaming, batch: rows are read 1,000 at a time
+  Requirements   export, csv: download the result as CSV
+  Architecture   export, csv, streaming: rows are streamed
+  Design         export, csv, streaming, batch: read 1,000 rows at a time
   ```
 
 - **A statement may start at any layer.** With no parent, it opens its own
@@ -93,12 +101,12 @@ then one plain sentence.
 - **The layer is the doc's folder**, never part of the tags.
 - **Tags do not follow the page's headings.** Headings order the prose; moving
   or renaming one changes no ID.
-- **The prose around the bullets explains them**: context, the why, an example.
-  Steps, links, tables and plain bullets need no tags.
-- **Guideline: if a test could prove a plain sentence, consider making it a
-  tagged bullet.** Left as prose, it never shows up as unproved. A rule that
-  needs a paragraph gets a one-line statement with the paragraph under it. The
-  writer decides; plain prose is never an error.
+- **The statement reads whole without its marker**: a full sentence a reader
+  of the rendered page understands. Prose without a marker explains: context,
+  the why, an example.
+- **Guideline: if a test could prove a sentence, consider giving it a
+  marker.** Without one, it never shows up as unproved. The writer decides;
+  unmarked prose is never an error.
 
 A test names the statement in a comment directly above the test or group, in
 the language's comment syntax: `req:` and the tags exactly as the doc writes
@@ -112,7 +120,7 @@ def test_csv_download():
 The statement comes from the doc, not from the test: write it first. A `req:` line
 outside the layer's "Proved in" location is support, not proof.
 
-**Older markers.** A page may still use `<!-- req: slug -->` above a paragraph,
+**Older markers.** A page may still use `<!-- req: slug -->`, one word, above a paragraph,
 its ID being the page's path under the docs root plus the slug
 (`requirements/export/csv-download`), and a test may still name tags joined by
 `/`, with `-` for spaces (`# req: export/csv, export/xls`). Both forms work side
@@ -221,7 +229,7 @@ Check three things:
    exists in a doc. A parent with no test of its own is not a finding, unless
    its parts could pass while the whole fails.
 
-Also suggest, never require, a tagged bullet for plain prose in the diff that a
+Also suggest, never require, a marker for plain prose in the diff that a
 test could prove (see "Statements and tags").
 
 Fix what fails: move a statement or test to its layer, cut the repeat and

@@ -70,6 +70,8 @@ Promises, the tagged statements of the docs (`devpowers:vmodel`, "Statements
 and tags"), open the page:
 
 - A tree: each promise sits under the one whose tags start its own.
+- Each shows its marker's short description, or without one the statement
+  itself.
 - **✔ / ✘:** a promise with others below it is covered when they all are; any
   other, when a test file names it. One gap marks everything above it ✘, and
   nothing below; each ✘ says why.
