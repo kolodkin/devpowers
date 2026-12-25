@@ -25,14 +25,13 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vmodel-diff"))
 import networkx as nx  # noqa: E402
-from vmodel_diff import RANK, TEST_PATH, git, marks, promise_id, statements  # noqa: E402
+from vmodel_diff import RANK, TEST_PATH, git, marks, named_ids, promise_id, statements  # noqa: E402
 
 TEMPLATE = Path(__file__).with_name("template.html")
 LAYERS = [r.removeprefix("docs/") for r in RANK]
 
 Span = tuple[str, int, int, str]  # path, first line, last line, link text
 
-MARK = re.compile(r"\breq:\s*[\w-]+/")
 COMMENT = re.compile(r"\s*(#|//|\*|/\*|$)")
 # a file's opening lines: a marker above them speaks for the tests that follow, not for the first one
 HEADER = re.compile(r"""\s*(import\b|from\b|["']{3}|["']use )""")
@@ -67,7 +66,7 @@ def named_tests(lines: list[str], mark: int) -> list[tuple[int, str]]:
     [(3, 'a run: wins'), (5, 'a run: ends')]
     >>> named_tests(["// req: r/a/x", "for (const c of C) {", "  test(`it's ${c}`, f)", "}", "test('b', f)"], 1)
     [(3, "it's ${c}")]
-    >>> named_tests(["# req: r/a/x", "import x", "def test_a(): ...", "def test_b(): ...", "# req: r/a/y", "def test_c(): ..."], 1)
+    >>> named_tests(["# req: r/a/x", "import x", "def test_a(): ...", "def test_b(): ...", "# req: r, a, y", "def test_c(): ..."], 1)
     [(3, 'a'), (4, 'b')]
     >>> named_tests(["// req: r/a/x", "func TestOther(t *testing.T) {}"], 1)
     []
@@ -82,7 +81,7 @@ def named_tests(lines: list[str], mark: int) -> list[tuple[int, str]]:
     group = ""
     for n in range(start, len(lines)):
         line = lines[n]
-        if MARK.search(line):
+        if any("/" in i for i in named_ids(line)):
             break
         if not line.strip():
             continue
@@ -106,7 +105,7 @@ class Promise(NamedTuple):
 
 
 def promises(path: str, text: str, docs_root: str) -> list[tuple[str, Promise]]:
-    r"""The one-line promises a doc states, `- **tag 1, tag 2:** description`, each with the ID a test names it with.
+    r"""The one-line promises a doc states, `- **tag 1, tag 2:** description`, each with its ID.
 
     >>> promises("docs/arch/a.md", "- **run, next tick:** it runs\n  soon.\n- **Note, x:** no\n\n- **alone:** no", "docs")
     [('run/next-tick', Promise(tags=['run', 'next tick'], text='it runs soon.', layer='arch', span=('docs/arch/a.md', 1, 2, 'doc L1-2')))]
@@ -135,6 +134,8 @@ def spans(path: str, text: str, docs_root: str) -> list[tuple[str, Span]]:
     []
     >>> spans("tests/a.py", "# req: r/a/x, r/a/y\ndef test_z(): ...\n# req: r/a/x", "docs")
     [('r/a/x', ('tests/a.py', 1, 2, 'z')), ('r/a/y', ('tests/a.py', 1, 2, 'z')), ('r/a/x', ('tests/a.py', 3, 3, 'L3'))]
+    >>> spans("tests/a.py", "# req: run, save\n# req: run, next tick\ndef test_z(): ...", "docs")
+    [('run/save', ('tests/a.py', 1, 3, 'z')), ('run/next-tick', ('tests/a.py', 2, 3, 'z'))]
 
     An ID always has a slash, which tells it from a typed parameter; a page outside the docs root has no ID:
 

@@ -27,20 +27,33 @@ RANK = ("docs/requirements", "docs/user_guide", "docs/architecture", "docs/desig
 
 
 # a statement, `- **tag 1, tag 2:** text`: two tags tell it from any other bold bullet
-PROMISE = re.compile(r"\s*[-*+] \*\*([a-z0-9][a-z0-9 -]*(?:, [a-z0-9][a-z0-9 -]*)+):\*\*\s*(.*)")
+TAGS = r"[a-z0-9][a-z0-9 -]*(?:, [a-z0-9][a-z0-9 -]*)+"
+PROMISE = re.compile(rf"\s*[-*+] \*\*({TAGS}):\*\*\s*(.*)")
 PROMISE_MORE = re.compile(r"\s+(?![-*+] )\S")  # its next lines
 DOC_MARK = re.compile(r"<!--\s*req:\s*([a-z0-9-]+)\s*-->")
+TAG_MARK = re.compile(rf"\s*(?:#|//|--|/?\*+)\s*req:\s*({TAGS})\s*(?:\*/)?$")  # a statement's tags as written
 TEST_MARK = re.compile(r"\breq:\s*([\w/-]+(?:\s*,\s*[\w/-]+)*)")
 TEST_PATH = re.compile(r"(^|/)(tests?|e2e|specs?)/|(^|/)test_|[._-](test|spec)\.")
 
 
 def promise_id(tags: str) -> str:
-    """The ID a test names a statement with.
+    """A statement's ID in these scripts and in older tests: one word, with a slash.
 
     >>> promise_id("run, next tick")
     'run/next-tick'
     """
     return tags.replace(", ", "/").replace(" ", "-")
+
+
+def named_ids(line: str) -> list[str]:
+    """The IDs a test's line names: one statement by its tags, or older IDs with slashes, comma-separated.
+
+    >>> named_ids("# req: run, next tick"), named_ids("// req: run/next-tick, r/page/slug"), named_ids("x = 1")
+    (['run/next-tick'], ['run/next-tick', 'r/page/slug'], [])
+    """
+    if m := TAG_MARK.match(line):
+        return [promise_id(m[1])]
+    return re.split(r"\s*,\s*", m[1]) if (m := TEST_MARK.search(line)) else []
 
 
 def statements(path: str, text: str, docs_root: str) -> Iterator[tuple[int, int, re.Match[str]]]:
@@ -97,8 +110,8 @@ def marks(path: str, text: str, docs_root: str, tagged: bool = True) -> dict[int
                 cur = None
             if cur:
                 out[n] = [cur]
-        elif m := TEST_MARK.search(line):
-            out[n] = re.split(r"\s*,\s*", m[1])
+        elif ids := named_ids(line):
+            out[n] = ids
     return out
 
 

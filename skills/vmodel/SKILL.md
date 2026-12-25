@@ -101,22 +101,23 @@ then one plain sentence.
   writer decides; plain prose is never an error.
 
 A test names the statement in a comment directly above the test or group, in
-the language's comment syntax: tags joined by `/`, spaces as `-`, several IDs
-comma-separated:
+the language's comment syntax: `req:` and the tags exactly as the doc writes
+them, one statement a line:
 
 ```py
-# req: export/csv
+# req: export, csv
 def test_csv_download():
 ```
 
-The statement comes from the doc, not from the test: write it first. A marker
+The statement comes from the doc, not from the test: write it first. A `req:` line
 outside the layer's "Proved in" location is support, not proof.
 
 **Older markers.** A page may still use `<!-- req: slug -->` above a paragraph,
 its ID being the page's path under the docs root plus the slug
-(`requirements/export/csv-download`). Both forms work side by side. When a
-change edits such a page, convert it whole, with the tests that name it, unless
-the project's checker reads only the old form.
+(`requirements/export/csv-download`), and a test may still name tags joined by
+`/`, with `-` for spaces (`# req: export/csv, export/xls`). Both forms work side
+by side. When a change edits such a page, convert it whole, with the tests that
+name it, unless the project's checker reads only the old form.
 
 ## Which statements get a test
 
@@ -143,7 +144,7 @@ the checker.
 A test has one layer, unless the project skill names a pair of layers that
 share tests. A shared test lives in the higher layer's location and names
 both IDs. When such a test already walks the lower statement, add that
-statement's ID to its marker; do not write a second test for it.
+statement's tags on a `req:` line of their own; do not write a second test for it.
 
 Two layers is the limit: a test naming IDs from three layers is doing too
 much — split it.
@@ -173,7 +174,7 @@ A unit test names no ID.
      assertion changes.
 
    At implementation: edit the module's docstring or leading comment and the
-   test beside the module; no ID, no marker.
+   test beside the module; no ID, no `req:` line.
 
    For a layer the change does not alter, write one line: `Skipping <layer>:
    <why>.`
@@ -224,8 +225,8 @@ Also suggest, never require, a tagged bullet for plain prose in the diff that a
 test could prove (see "Statements and tags").
 
 Fix what fails: move a statement or test to its layer, cut the repeat and
-keep the higher one, add the missing ID or test, or fix the dangling
-marker.
+keep the higher one, add the missing ID or test, or fix the
+`req:` line that names nothing.
 
 ## Where a decision goes
 
