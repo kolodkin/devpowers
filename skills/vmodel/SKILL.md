@@ -71,22 +71,25 @@ docs/
 ## Statements and tags
 
 A statement above implementation is a sentence, bullet or table row in its doc
-of record. A hidden marker in it gives its tags, then a few words that name it.
+of record. A hidden marker in it gives its tags.
 
 ```md
-- You can download the current result as CSV. <!-- req: export, csv: download the result as CSV -->
+- You can download the current result as CSV. <!-- req: export, csv -->
 ```
 
 The rendered page shows only the sentence; the marker shows in the source, in a
-diff and in `vmodel-view`, which lists the statement by its description.
+diff and in `vmodel-view`, which lists the statement by its sentence.
 
 - **The writer places the marker**, anywhere in the bullet, paragraph or
   table row it marks, or on a line of its own directly above. At the very
   start of a line of text, Markdown stops formatting that line.
 - **The tags are the ID**: at least two, lowercase, from general to specific,
   and unique across the docs. Never reword tags a test names.
-- **The description is a label, not a second statement**: a few words, so it
-  cannot drift from the sentence. The sentence is what a test proves.
+- **Add a short description only when the sentence does not work as a row of
+  `vmodel-view`**: a table row, a long statement, or two markers in one
+  paragraph. It follows the tags, `<!-- req: hooks, limits, cpu: 10 s of CPU -->`.
+  A few words: it is a label that can drift, and the sentence is what a test
+  proves.
 - **A lower statement keeps its parent's tags and adds its own**, so the tags
   are the only link between layers:
 
