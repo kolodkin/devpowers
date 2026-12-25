@@ -67,8 +67,8 @@ def statements(path: str, text: str, docs_root: str) -> Iterator[tuple[int, int,
     [(3, 4, 'a, b', 'csv download'), (7, 7, 'a, c', None)]
     >>> [(first, last, m[1]) for first, last, m in statements("docs/r/x.md", "<!-- req: a, b -->\nOne. <!-- req: a, c -->\n\nOther.", "docs")]
     [(1, 2, 'a, b'), (1, 2, 'a, c')]
-    >>> list(statements("docs/r/x.md", "Write `<!-- req: a, b -->` after it.", "docs"))
-    []
+    >>> [m[1] for _, _, m in statements("docs/r/x.md", "Write `<!-- req: a, b -->` after `it`. <!-- req: a, c -->", "docs")]
+    ['a, c']
     """
     if not path.endswith(".md") or not path.startswith(docs_root + "/"):
         return
@@ -84,7 +84,7 @@ def statements(path: str, text: str, docs_root: str) -> Iterator[tuple[int, int,
         if fenced or fence:
             continue
         for m in STATED.finditer(line):
-            if line[: m.start()].count("`") % 2:  # an example in inline code
+            if line[: m.start()].endswith("`") and line[m.end() :].startswith("`"):  # an example in inline code
                 continue
             first = last = n
             if not line.lstrip().startswith("|"):  # a table row is one line
