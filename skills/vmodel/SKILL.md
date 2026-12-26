@@ -108,7 +108,7 @@ A part that grows enough gets its own folder by the same rules:
 - **A move changes no ID**, so no test: tags do not depend on a page's path or
   headings.
 - **A published user guide starts split**: its pages are the requirements, in
-  a folder of their own.
+  `docs/user_guide/`.
 - **Docs for contributors** live in `docs/contributor/`.
 
 ## Statements and tags

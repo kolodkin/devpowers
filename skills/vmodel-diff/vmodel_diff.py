@@ -33,8 +33,8 @@ TAGS = rf"{TAG}(?:, {TAG})+"
 MARKER = re.compile(r"<!--\s*req:(.*?)-->", re.S)
 STATED = re.compile(rf"({TAGS})(?:: (.*))?")  # what a marker holds, its line breaks and spaces made one space
 BULLET = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
-TAG_MARK = re.compile(rf"\s*(?:#|//|--|/?\*+)\s*req:\s*({TAGS})\s*(?:\*/)?$")  # a statement's tags as written
-TEST_MARK = re.compile(r"\s*(?:#|//|--|/?\*+)\s*req:")  # meant as one, well formed or not
+TEST_MARK = re.compile(r"\s*(?:#|//|--|/?\*+)\s*req:")  # a test's marker, well formed or not
+TAG_MARK = re.compile(TEST_MARK.pattern + rf"\s*({TAGS})\s*(?:\*/)?$")  # one that names a statement's tags as written
 TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|e2e|specs?)/|(^|/)test_|[._-](test|spec)\.")
 
 
@@ -47,13 +47,22 @@ def statement_id(tags: str) -> str:
     return tags.replace(", ", "/").replace(" ", "-")
 
 
-def named_ids(line: str) -> list[str]:
+def named_id(line: str) -> str | None:
     """The ID a test's comment line names: one statement, by its tags as the doc writes them.
 
-    >>> named_ids("# req: run, next tick"), named_ids("(req: Request) => 1"), named_ids("x = 1")
-    (['run/next-tick'], [], [])
+    >>> named_id("# req: run, next tick"), named_id("(req: Request) => 1"), named_id("x = 1")
+    ('run/next-tick', None, None)
     """
-    return [statement_id(m[1])] if (m := TAG_MARK.match(line)) else []
+    return statement_id(m[1]) if (m := TAG_MARK.match(line)) else None
+
+
+def stated(marker: re.Match[str]) -> re.Match[str] | None:
+    """The `STATED` match of what a `MARKER` holds; None when it is malformed."""
+    return STATED.fullmatch(" ".join(marker[1].split()))
+
+
+def is_doc(path: str, docs_root: str) -> bool:
+    return path.endswith(".md") and path.startswith(docs_root + "/")
 
 
 FENCE = re.compile(r"\s*(`{3,}|~{3,})(.*)")
@@ -98,17 +107,20 @@ def statements(path: str, text: str, docs_root: str) -> Iterator[tuple[int, int,
     >>> at("Write `x <!-- req: a, b -->` after `it`. <!-- req: a, c -->")
     [(1, 1, 'a, c', None)]
     """
-    if not path.endswith(".md") or not path.startswith(docs_root + "/"):
+    if not is_doc(path, docs_root):
         return
     clean = prose(text)
     lines = clean.split("\n")
     bare = MARKER.sub(lambda m: re.sub(r"[^\n]", "", m[0]), clean).split("\n")  # the lines without their markers
 
-    def more(i: int) -> bool:  # line i (from 0) carries on the block of the line above it
-        return i < len(lines) and bool(lines[i].strip()) and not BULLET.match(lines[i]) and not lines[i].lstrip().startswith(("#", "|"))
+    def words(i: int) -> bool:  # line i (from 0) is no blank line, heading or table row
+        return i < len(lines) and lines[i].strip()[:1] not in ("", "#", "|")
+
+    def more(i: int) -> bool:  # line i carries on the block of the line above it
+        return words(i) and not BULLET.match(lines[i])
 
     for marker in MARKER.finditer(clean):
-        if not (m := STATED.fullmatch(" ".join(marker[1].split()))):
+        if not (m := stated(marker)):
             continue  # `malformed` reports it
         first = clean.count("\n", 0, marker.start()) + 1
         last = clean.count("\n", 0, marker.end()) + 1
@@ -119,7 +131,7 @@ def statements(path: str, text: str, docs_root: str) -> Iterator[tuple[int, int,
             if below < len(lines) and (BULLET.match(lines[below]) or lines[below].lstrip().startswith("|")):
                 first = last = below + 1
         if not lines[first - 1].lstrip().startswith("|"):  # a table row is one line
-            while first > 1 and more(first - 1) and lines[first - 2].strip() and not lines[first - 2].lstrip().startswith(("#", "|")):
+            while first > 1 and more(first - 1) and words(first - 2):
                 first -= 1
             while more(last):
                 last += 1
@@ -133,8 +145,8 @@ def malformed(path: str, text: str, docs_root: str) -> list[int]:
     ([3], [2])
     """
     if path.endswith(".md"):
-        clean = prose(text) if path.startswith(docs_root + "/") else ""
-        return [clean.count("\n", 0, m.start()) + 1 for m in MARKER.finditer(clean) if not STATED.fullmatch(" ".join(m[1].split()))]
+        clean = prose(text) if is_doc(path, docs_root) else ""
+        return [clean.count("\n", 0, m.start()) + 1 for m in MARKER.finditer(clean) if not stated(m)]
     if not TEST_PATH.search(path):
         return []
     return [n for n, line in enumerate(text.splitlines(), 1) if TEST_MARK.match(line) and not TAG_MARK.match(line)]
@@ -182,7 +194,7 @@ def order(path: str, docs_root: str) -> tuple:
     >>> sorted(["tests/a.py", "docs/hooks/schedule.md", "docs/export_spec.md", "docs/hooks/hooks.md", "docs/export.md"], key=lambda p: order(p, "docs"))
     ['docs/export.md', 'docs/export_spec.md', 'docs/hooks/hooks.md', 'docs/hooks/schedule.md', 'tests/a.py']
     """
-    if not path.endswith(".md") or not path.startswith(docs_root + "/"):
+    if not is_doc(path, docs_root):
         return (1, "", False, path)
     layer, topic = place(path, [], 1, docs_root)
     # shortcut: a folder inside a topic's folder sorts as its own topic, sort by folder path if that scatters a diff
@@ -205,7 +217,7 @@ def marks(path: str, text: str, docs_root: str) -> dict[int, list[str]]:
         for n in range(a, b + 1):
             out.setdefault(n, []).append(statement_id(m[1]))
     if not path.endswith(".md"):
-        out |= {n: ids for n, line in enumerate(text.splitlines(), 1) if (ids := named_ids(line))}
+        out |= {n: [i] for n, line in enumerate(text.splitlines(), 1) if (i := named_id(line))}
     return out
 
 
@@ -346,16 +358,16 @@ def main() -> None:
     ap.add_argument("--pr-title", help="defaults to the branch name")
     ap.add_argument("--pr-url", required=True, help="the PR, or without one the branch's /compare/ URL")
     ap.add_argument("--base", default="origin/main", help="compared as BASE...HEAD")
-    ap.add_argument("--docs-root", default="docs", help="the folder whose docs state the requirements")
+    ap.add_argument("--docs-root", type=lambda d: d.strip("/"), default="docs", help="the folder whose docs state the requirements")
     ap.add_argument("--out", default=".vmodel-diff/index.html")
     a = ap.parse_args()
     files = []
     fork = git("merge-base", a.base, "HEAD").strip()
-    for f in sorted(parse(git("diff", f"{a.base}...HEAD")), key=lambda f: order(f["path"], a.docs_root.strip("/"))):
+    for f in sorted(parse(git("diff", f"{a.base}...HEAD")), key=lambda f: order(f["path"], a.docs_root)):
         # shortcut: a deleted file has no HEAD text, so it lands in Non-req; read the base side if that matters
         head = subprocess.run(["git", "show", f"HEAD:{f['path']}"], capture_output=True, text=True).stdout
-        f["marks"] = marks(f["path"], head, a.docs_root.strip("/"))
-        warn_malformed(f["path"], head, a.docs_root.strip("/"))
+        f["marks"] = marks(f["path"], head, a.docs_root)
+        warn_malformed(f["path"], head, a.docs_root)
         if f["path"].endswith(".md") or f["marks"] or TEST_PATH.search(f["path"]):
             files.append(f)
             if not f["path"].endswith(".md"):

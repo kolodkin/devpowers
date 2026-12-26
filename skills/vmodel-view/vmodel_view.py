@@ -25,7 +25,7 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vmodel-diff"))
 import networkx as nx  # noqa: E402
-from vmodel_diff import BULLET, MARKER, TEST_PATH, git, named_ids, place, prose, statement_id, statements, warn_malformed  # noqa: E402
+from vmodel_diff import BULLET, MARKER, TEST_PATH, git, named_id, place, prose, statement_id, statements, warn_malformed  # noqa: E402
 
 TEMPLATE = Path(__file__).with_name("template.html")
 
@@ -59,12 +59,19 @@ def test_name(text: str) -> str | None:
 
 
 def code_lines(lines: list[str]) -> Iterator[tuple[int, str]]:
-    """(line number, line) of the lines that hold code: no blank ones, no inside of a multi-line string."""
+    r"""(line number, line) of the lines that hold code: no blank ones, no inside of a multi-line string.
+
+    >>> q = '"' * 3
+    >>> [n for n, _ in code_lines([f"x = {q}", "text", q, "", f"y = '{q}'", "z = 1"])]
+    [1, 5, 6]
+    """
     # shortcut: knows Python's triple double quotes only, add template strings if text at column 0 in one cuts a group short
     inside = False
     for n, line in enumerate(lines, 1):
         if not inside and line.strip():
             yield n, line
+        if not inside:
+            line = re.sub(r"'(?:\\.|[^'\\])*'", "", line)  # `'"""'` opens nothing
         inside ^= line.count('"' * 3) % 2 == 1
 
 
@@ -134,11 +141,11 @@ def named_tests(lines: list[str], mark: int) -> list[tuple[int, str]]:
     end, begun = len(rest), False
     for n, line in code_lines(rest):
         opens = not header and indent(line) == base and not re.match(r"\s*[\])}`@]", line) and not COMMENT.match(line)
-        if named_ids(line) or (not header and indent(line) < base) or (opens and begun):
+        if named_id(line) or (not header and indent(line) < base) or (opens and begun):
             end = n - 1
             break
         begun |= opens
-    return [(start + n, name) for n, name in tests_in(rest[:end])]
+    return [(n, name) for n, name in tests_in(lines) if start < n <= start + end]
 
 
 class Statement(NamedTuple):
@@ -190,11 +197,12 @@ def spans(path: str, text: str) -> list[tuple[str, Span]]:
     lines = text.splitlines()
     out: list[tuple[str, Span]] = []
     for n, line in enumerate(lines, 1):
-        for i in named_ids(line):
-            tests = named_tests(lines, n)
-            # one test: from its marker to its name; several: each on its own line
-            found = [(n, tests[0][0], tests[0][1])] if len(tests) == 1 else [(t, t, name) for t, name in tests] or [(n, n, f"L{n}")]
-            out += [(i, (path, *f)) for f in found]
+        if not (i := named_id(line)):
+            continue
+        tests = named_tests(lines, n)
+        # one test: from its marker to its name; several: each on its own line
+        found = [(n, tests[0][0], tests[0][1])] if len(tests) == 1 else [(t, t, name) for t, name in tests] or [(n, n, f"L{n}")]
+        out += [(i, (path, *f)) for f in found]
     return out
 
 
@@ -281,8 +289,11 @@ class View:
         self.graph = nx.DiGraph()
         self.graph.add_nodes_from(self.stated)
         for i in self.stated:
-            if above := [j for j in self.stated if i.startswith(j + "/")]:
-                self.graph.add_edge(max(above, key=len), i)
+            above = i.rpartition("/")[0]
+            while above and above not in self.stated:
+                above = above.rpartition("/")[0]
+            if above:
+                self.graph.add_edge(above, i)
         self.uncovered = {i: why for i in self.stated if (why := self.missing(i))}
         self.counts = {
             "statements": len(self.stated), "tests": len({(s[0], s[2]) for ss in self.tests.values() for s in ss if TEST_PATH.search(s[0])}),
@@ -308,7 +319,7 @@ class View:
         A gap travels up, never down:
 
         >>> p = lambda layer, *tags: Statement(list(tags), "", layer, ("", 1, 1, ""))
-        >>> stated = {"a/b": p("requirements", "a", "b"), "a/b/c": p("designs", "a", "b", "c"), "a/b/d": p("designs", "a", "b", "d"), "a/z": p("designs", "a", "z"), "e/f": p("requirements", "e", "f"), "e/f/g": p("designs", "e", "f", "g")}
+        >>> stated = {"a/b": p("requirements", "a", "b"), "a/b/c": p("spec", "a", "b", "c"), "a/b/d": p("spec", "a", "b", "d"), "a/z": p("spec", "a", "z"), "e/f": p("requirements", "e", "f"), "e/f/g": p("spec", "e", "f", "g")}
         >>> named = [(i, ("tests/x.py", 1, 1, "")) for i in ("a/b", "a/b/c", "e/f/g")]
         >>> view = View(named, [], stated)
         >>> [(depth, i, orphan, view.uncovered.get(i, "")) for depth, i, _, orphan in view.tree()]
@@ -466,7 +477,7 @@ def markdown(v: View, cases: Cases, repo: str, up: str) -> str:
         out += [f"## Statements ({len(v.stated)})", "", v.coverage(), ""]
         for depth, i, p, orphan in v.tree():
             pad = "  " * depth
-            out.append(f"{pad}- {'✘' if i in v.uncovered else '✔'} **{', '.join(p.tags)}:** {p.text} {to(p.span)} _{md_text(p.layer)}_" + " · no parent statement" * orphan + (f" **uncovered: {v.uncovered[i]}**" if i in v.uncovered else ""))
+            out.append(f"{pad}- {'✘' if i in v.uncovered else '✔'} **{', '.join(p.tags)}:** {p.text} {to(p.span)} _{p.layer}_" + " · no parent statement" * orphan + (f" **uncovered: {v.uncovered[i]}**" if i in v.uncovered else ""))
             out += items(v.tests.get(i, []), pad + "  ")
         out.append("")
     if v.orphans:
@@ -506,7 +517,7 @@ def main() -> None:
     kind.add_argument("--html", action="store_true", help="a page of the pushed commit, linked to GitHub; needs --repo-url")
     kind.add_argument("--md", action="store_true", help="a Markdown file of the working files, linked to them")
     ap.add_argument("--repo-url", help="https://github.com/OWNER/REPO")
-    ap.add_argument("--docs-root", default="docs", help="the folder whose docs hold the statements")
+    ap.add_argument("--docs-root", type=lambda d: d.strip("/"), default="docs", help="the folder whose docs hold the statements")
     ap.add_argument("--tests", type=Path, action="append", default=[], help="a framework's list of tests, to show parametrized cases; repeatable")
     ap.add_argument("--out", type=Path, help="default: .vmodel-view/index.html, or vmodel.md in the repo root")
     a = ap.parse_args()
@@ -520,12 +531,11 @@ def main() -> None:
     if a.md and not a.out and mine.is_file() and not mine.read_text(encoding="utf-8", errors="replace").startswith("# V-model view of"):
         ap.error("vmodel.md exists and this script did not write it; pass --out to name another file")
     files = read_repo(top, sha)
-    docs_root = a.docs_root.strip("/")
     found, loose = [], []
     stated: dict[str, Statement] = {}
     for path, text in files.items():
-        warn_malformed(path, text, docs_root)
-        for i, p in stated_in(path, text, docs_root):
+        warn_malformed(path, text, a.docs_root)
+        for i, p in stated_in(path, text, a.docs_root):
             if i in stated:  # the same tags, or tags that differ only by a space and a hyphen
                 was = stated[i].span
                 print(f"warning: {i} is stated twice, at {was[0]}:{was[1]} and {path}:{p.span[1]}; the page shows the second", file=sys.stderr)
