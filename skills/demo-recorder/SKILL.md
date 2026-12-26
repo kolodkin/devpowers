@@ -1,6 +1,6 @@
 ---
 name: demo-recorder
-description: Record short demo videos (MP4, optional GIF) of anything that runs in a browser or a terminal — tool tours, startup guides, PR/feature demos, CLI walkthroughs — using Playwright, with captions, a visible cursor, title cards, a mock terminal and background music. No voiceover.
+description: Record short demo videos (MP4, optional GIF) of anything that runs in a browser or a terminal — tool tours, startup guides, PR/feature demos, CLI walkthroughs — using Playwright, with captions, a visible cursor, title cards, a mock terminal, background music and an optional voice-over (local Kokoro text-to-speech).
 ---
 
 # Demo recorder
@@ -14,10 +14,11 @@ Turns a YAML scenario into a finished MP4 in one pass. You bring a running targe
 - ffmpeg converts to MP4 and adds background music with fade in/out.
 
 Files:
-- `scripts/record_demo.js` — the recorder. Needs `node`, `playwright`, `ffmpeg`, and for a
+- `scripts/record_demo.js` — the recorder. Needs `node`, `playwright`, `ffmpeg` 4.4+, and for a
   YAML scenario `yaml` or `js-yaml` (a `.json` scenario needs neither). Run it from the
   project root: it takes the modules the project has installed.
 - `scripts/make_music.js` — the generated music moods behind `--music`.
+- `scripts/kokoro_tts.sh`, `kokoro_tts.py`, `kokoro_setup.sh` — the voice behind `say:` (see Voice-over).
 - `assets/xterm.js`, `assets/xterm.css` — xterm.js 5.5, inlined so no network is needed.
 - `examples/live-share/` — `app.js` (a note app whose state lives in the tab) and
   `scenario.yaml`, which uses `overlay`, `paste: clipboard` and `capture` together.
@@ -86,7 +87,8 @@ node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --music track.mp3 --vo
 node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --no-music --gif --speed 1.3
 ```
 
-`--speed` > 1 shortens waits and typing; `--gif` also writes a 960-px GIF.
+`--speed` > 1 shortens waits and typing; `--gif` also writes a 960-px GIF; `--voice` picks the
+narrator (see Voice-over).
 A supplied music track is looped and trimmed to the video length.
 Generated music: `node scripts/make_music.js -d 45 --mood lofi -o m.wav` (same moods; `--bpm` overrides the tempo).
 
@@ -132,7 +134,7 @@ Browser steps (each may add `pause: <seconds>`, default 0.6):
 `type: {selector, text, delay?, clear?}` · `press: Enter` · `select: {selector, value}` ·
 `scroll: pixels` · `wait: seconds` · `wait_for: selector` · `highlight: selector` · `eval: js` ·
 `run: cmd` (a real shell command while the page is on screen, e.g. an API call the page reacts
-to; fails the recording on a non-zero exit) · `dialog: text` (answers the next native
+to; fails the recording on a non-zero exit) · `say: text` (see Voice-over) · `dialog: text` (answers the next native
 alert/confirm/prompt, which the video cannot show — caption it) ·
 `capture: {as: NAME, selector?, attr?, eval?, clipboard?: true}` (stores a value read now:
 the element's `attr`, else its value or text; an `eval` result; or the clipboard text).
@@ -143,7 +145,7 @@ Scene options: `url` (none: continue on the current page), `wait_until` (also us
 Terminal steps: `run: cmd` (options: `output`, `max_lines`, `line_delay`, `stderr`,
 `timeout`, `delay` per typed char) · `type_only: cmd` · `paste: text` / `paste: clipboard`
 (the whole text, or what the page copied, at the prompt at once; never executed, optional
-scripted `output`) · `comment: text` · `clear` · `caption` · `hide_caption` · `wait`.
+scripted `output`) · `comment: text` · `clear` · `caption` · `hide_caption` · `say` · `wait`.
 Scene options: `window_title`, `cwd`, `env`, `prompt`, `font_size`, `theme`, `cols`, `overlay`.
 
 `overlay: true` (terminal and title scenes) draws the scene over the current page and removes
@@ -155,6 +157,22 @@ unsaved edits) is lost.
 `goto:` and `run:`; in terminal `run:`, `type_only:` and `paste:` (typed on screen) from
 captures only, so a secret in the environment never shows. Captures come from the page:
 quote them in commands.
+
+## Voice-over
+
+`say: text` speaks a line from that moment, with Kokoro, on this machine: as a step in any
+scene, as `say:` on a title scene, or top-level `say:` / `outro_say:` for the opening and outro cards. <!-- req: demo, voice, say: a line is spoken from its say -->
+
+- Lines never overlap: the next `say`, a title card's end and the video's end wait for the
+  line in progress. Other steps carry on meanwhile. <!-- req: demo, voice, no overlap -->
+- First use runs `scripts/kokoro_setup.sh` (about a minute, downloads the model); the env lives
+  in `~/.kokoro-tts`. Needs `uv`, on macOS also Homebrew. <!-- req: demo, voice, setup: first use sets up Kokoro -->
+- Voices: `af_heart` (default), `am_michael` (US male), `bm_george` (UK male), from `--voice`
+  or a top-level `voice:`. <!-- req: demo, voice, narrator -->
+- Music plays at 0.12 under a voice unless `--volume` is given. <!-- req: demo, voice, music volume -->
+- Lines are generated before recording starts, so a wrong voice name or missing `uv` fails at once. <!-- req: demo, voice, up front -->
+- Write for the ear: spell out what would be misread ("M P 4", "dev powers").
+- One line alone: `scripts/kokoro_tts.sh am_michael sample.wav "Hello there"`.
 
 ## Terminal mock
 
