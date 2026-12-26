@@ -73,7 +73,7 @@ Statements:
 - **requirements / spec:** where the statement sits, from its page
   (`devpowers:vmodel`, "Docs layout"). A folder named after a layer
   decides for every page below it: `requirements/` and `user_guide/` hold
-  requirements, `architecture/` and `designs/` spec.
+  requirements, `specs/`, `architecture/` and `designs/` spec.
 - **no parent statement:** a spec statement with none above it. Fine for a
   technical rule, but check for a mistyped tag.
 - In HTML, they are grouped under their first two tags, headed by the topic

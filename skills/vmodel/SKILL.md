@@ -96,13 +96,13 @@ requirements, so a topic folder would hold only a spec.
 
 ```
 docs/user_guide/export.md        requirements, published
-docs/architecture/export.md      spec
+docs/specs/export.md             spec
 ```
 
 - **Same topic, same page name** in both folders, so a reader of one finds the
   other. A spec no guide page covers, such as a data model, names its own topic.
 - A topic becomes a folder in either one on its own:
-  `docs/architecture/export/`, with `export.md` and a page per part, all spec.
+  `docs/specs/export/`, with `export.md` and a page per part, all spec.
 
 In both layouts:
 
@@ -110,8 +110,8 @@ In both layouts:
   lines, counted over all its pages in that place, or a reader must scroll past
   one part to find another. The number is a hint; what still reads well stays
   whole.
-- A part that outgrows its page becomes a topic in its own folder, by the same
-  rule: `export/csv/csv.md`.
+- **Folders nest**, to any depth: a part that outgrows its page becomes a
+  topic in its own subfolder, `export/csv/csv.md`.
 - **A move changes no ID**, so no test: tags do not depend on a page's path or
   headings.
 - **Docs for contributors** live in `docs/contributor/`.
