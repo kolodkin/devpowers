@@ -87,7 +87,7 @@ tags") open the page:
 - **Test link:** highlights from the marker to the test's name. A marker above
   a group, a loop or a file's imports lists every test there, up to the next
   marker, each linked to its own line.
-- Names come from pytest and Jest, Vitest or Playwright tests; any other test
+- Names come from pytest, Deno, Jest, Vitest or Playwright tests; any other test
   shows its marker's line number.
 - A parametrized test is one line, `${...}` included. With `--tests`, its
   cases are listed under it, folded in the HTML.

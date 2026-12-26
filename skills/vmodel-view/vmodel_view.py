@@ -37,7 +37,7 @@ HEADER = re.compile(r"""\s*(import\b|from\b|["']{3}|["']use )""")
 QUOTED = r"""\(\s*(?P<q>["'`])(?P<name>(?:\\.|(?!(?P=q)).)+)(?P=q)"""
 GROUP = re.compile(r"\s*(?:class\s+Test\w*|(?:test\.)?describe[\w.]*" + QUOTED + ")")
 # the second form is the `])("name", ...)` that ends a multi-line test.each
-TEST = re.compile(r"\s*(?:(?:async )?def test_(?P<py>\w+)|(?:(?:test|it)\b(?!\.(?:step|use|describe))[\w.]*(?:\(.*\))?|[\])}]*\))" + QUOTED + ")")
+TEST = re.compile(r"\s*(?:(?:async )?def test_(?P<py>\w+)|(?:(?:Deno\.test|test|it)\b(?!\.(?:step|use|describe))[\w.]*(?:\(.*\))?|[\])}]*\))" + QUOTED + ")")
 
 
 NAMED = re.compile(r"\.(py|[cm]?[jt]sx?)$")  # the languages TEST reads
@@ -67,10 +67,12 @@ def named_tests(lines: list[str], mark: int) -> list[tuple[int, str]]:
     [(3, "it's ${c}")]
     >>> named_tests(["# req: r, a", "import x", "def test_a(): ...", "def test_b(): ...", "# req: r, a, y", "def test_c(): ..."], 1)
     [(3, 'a'), (4, 'b')]
+    >>> named_tests(["// req: r, a", 'Deno.test("saves a token", async () => {', "});", 'Deno.test.ignore("b", f);'], 1)
+    [(2, 'saves a token')]
     >>> named_tests(["// req: r, a", "func TestOther(t *testing.T) {}"], 1)
     []
     """
-    # shortcut: knows pytest and Jest/Vitest/Playwright names, others show the line number; add a pattern when a repo needs it
+    # shortcut: knows pytest, Deno.test and Jest/Vitest/Playwright names, others show the line number; add a pattern when a repo needs it
     start = next((n for n in range(mark, len(lines)) if not COMMENT.match(lines[n])), len(lines))
     # a marker inside a deeper block, such as a string in a test, speaks for nothing outside it
     if start == len(lines) or indent(lines[start]) < indent(lines[mark - 1]) - 1:
