@@ -96,13 +96,13 @@ requirements, so a topic folder would hold only a spec.
 
 ```
 docs/user_guide/export.md        requirements, published
-docs/architecture/export.md      spec
+docs/specs/export.md             spec
 ```
 
 - **Same topic, same page name** in both folders, so a reader of one finds the
   other. A spec no guide page covers, such as a data model, names its own topic.
 - A topic becomes a folder in either one on its own:
-  `docs/architecture/export/`, with `export.md` and a page per part, all spec.
+  `docs/specs/export/`, with `export.md` and a page per part, all spec.
 
 In both layouts:
 

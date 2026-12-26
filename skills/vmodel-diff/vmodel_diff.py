@@ -24,7 +24,7 @@ TEMPLATE = Path(__file__).with_name("template.html")
 
 
 GUIDES = {"requirements", "user_guide"}  # a folder of requirements pages, such as a published user guide
-LAYERS = GUIDES | {"architecture", "designs"}  # folders named after a layer, not a topic
+LAYERS = GUIDES | {"specs", "architecture", "designs"}  # folders named after a layer, not a topic
 
 
 # a doc's statement holds a hidden `<!-- req: tag 1, tag 2: short description -->`, the description optional
@@ -173,7 +173,7 @@ def place(path: str, lines: list[str], n: int, docs_root: str) -> tuple[str, str
     [('requirements', 'export'), ('spec', 'export'), ('requirements', 'export')]
     >>> [place(p, [""], 1, "docs") for p in ("docs/hooks/hooks.md", "docs/hooks/schedule.md")]
     [('requirements', 'hooks'), ('spec', 'hooks')]
-    >>> [place(p, [""], 1, "docs") for p in ("docs/user_guide/hooks.md", "docs/architecture/hooks.md")]
+    >>> [place(p, [""], 1, "docs") for p in ("docs/user_guide/hooks.md", "docs/specs/hooks.md")]
     [('requirements', 'hooks'), ('spec', 'hooks')]
 
     A folder named after a layer decides for every page below it:
