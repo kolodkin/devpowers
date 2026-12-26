@@ -8,7 +8,7 @@ description: Use when the user wants to review the docs and tests of a branch or
 GitHub's Files changed view can't show only the docs, or only what belongs to
 one requirement, so `vmodel_diff.py` fills `template.html` (both beside this
 file) from `git diff BASE...HEAD`, keeping `.md` files, test files (by path:
-`tests/`, `e2e/`, `test_*`, `*.test.*`, `*.spec.*`) and any file with a
+`tests/`, `__tests__/`, `e2e/`, `test_*`, `*.test.*`, `*.spec.*`) and any file with a
 `req:` marker (`devpowers:vmodel`). Other source code is left out. Same
 branch, base and arguments, same bytes.
 
@@ -51,7 +51,8 @@ branch, base and arguments, same bytes.
      `base_version`, so the link stays the same (the declaration carries
      over).
 
-4. Reply with the link and one line: file count and +/− lines.
+4. Reply with the link and one line: file count and +/− lines. Pass on any
+   warning the script prints, such as a malformed `req:` marker.
 
 ## A comment sent to Claude
 

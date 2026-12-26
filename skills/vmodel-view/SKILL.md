@@ -25,7 +25,7 @@ The user's own choice of format wins over the table.
 
 2. Write the page. The output is generated and never committed: add
    `.vmodel-view/` and `vmodel.md` to `.git/info/exclude` if they are not
-   there.
+   there. `--md` does not replace a `vmodel.md` it did not write.
 
    ```bash
    python3 vmodel_view.py --html --repo-url https://github.com/OWNER/REPO
@@ -36,8 +36,7 @@ The user's own choice of format wins over the table.
    - To show parametrized cases, first have each test framework the repo uses
      list its tests, on the files the page reads, with the project's own
      command and dependencies installed. Listing loads the test files but runs
-     no test. Then add `--tests FILE` per list. If a list fails, build without it: only
-     its cases are missing.
+     no test. Then add `--tests FILE` per list. If a list fails, build without it.
 
      ```bash
      mkdir -p .vmodel-view
@@ -59,7 +58,8 @@ The user's own choice of format wins over the table.
 
 4. Reply with the link, or the path of `vmodel.md`, and the script's one
    line: how many statements, how many are uncovered, and how many tests have no
-   statement. Pass on any warning it prints, such as tags stated twice.
+   statement. Pass on any warning it prints, such as a malformed `req:` marker or
+   tags stated twice.
 
 ## How the page behaves
 
