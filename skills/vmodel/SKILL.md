@@ -56,8 +56,17 @@ tests.
 
 ## Docs layout
 
-Pages follow topics, not layers. The layers stay as the table above has them;
-only their pages change. A topic's requirements are one part of its docs, and
+Two decisions shape the layout:
+
+- **It grows on demand.** A topic starts as one page and splits only when it
+  must. **Why:** the simplest layout that still reads well is the one people
+  keep up to date; folders made ahead of need stay half empty.
+- **Topic over layer.** Pages follow topics, not layers. **Why:** a reader
+  comes for a topic and wants its requirement, rule and mechanism together;
+  the tags already link the layers, so folders need not.
+
+The layers stay as the table above has them; only their pages change. A
+topic's requirements are one part of its docs, and
 architecture and design share the other, its spec: architecture is the rule,
 design is the mechanism. A topic grows through three stages, with `docs/` as the
 docs root. A project skill may change the layout.
