@@ -1,14 +1,13 @@
 ---
 name: vmodel-view
-description: Use when the user wants to see every requirement of a repo, not just a branch's changes, e.g. "vmodel view", "list the requirements", "show the req markers by layer", "which requirements have no test". Lists every tagged statement of the docs as a tree, marked covered or not, each with a link to its doc and the names of its tests, each link landing on its lines: an HTML page published as a claude.ai artifact in a cloud session, or a local `vmodel.md` in a checkout. For a branch's or PR's doc and test changes, use vmodel-diff.
+description: Use when the user wants to see every requirement of a repo, not just a branch's changes, e.g. "vmodel view", "list the requirements", "show the req markers", "which requirements have no test". Lists every tagged statement of the docs as a tree, marked covered or not, each with a link to its doc and the names of its tests, each link landing on its lines: an HTML page published as a claude.ai artifact in a cloud session, or a local `vmodel.md` in a checkout. For a branch's or PR's doc and test changes, use vmodel-diff.
 ---
 
 # V-model view page
 
-`vmodel_view.py` lists every tagged statement of the docs (`devpowers:vmodel`), with the
-tests that name it. It imports the
-parsers from the `vmodel-diff` skill, so keep the two folders side by side. It
-writes one of two formats:
+`vmodel_view.py` lists every tagged statement of the docs (`devpowers:vmodel`),
+with the tests that name it, in one of two formats. It imports the parsers from
+the `vmodel-diff` skill, so keep the two folders side by side.
 
 | | `--html` | `--md` |
 |---|---|---|
@@ -38,8 +37,8 @@ The user's own choice of format wins over the table.
    - Pass `--docs-root DIR` when the docs root is not `docs`.
    - To show parametrized cases, first have each test framework the repo uses
      list its tests, on the files the page reads, with the project's own
-     command and dependencies installed. Listing loads the test files but runs no test.
-     Then add `--tests FILE` per list. If a list fails, build without it: only
+     command and dependencies installed. Listing loads the test files but runs
+     no test. Then add `--tests FILE` per list. If a list fails, build without it: only
      its cases are missing.
 
      ```bash
@@ -66,12 +65,10 @@ The user's own choice of format wins over the table.
 
 ## How the page behaves
 
-The tagged statements of the docs (`devpowers:vmodel`, "Statements and
-tags") open the page:
+Statements:
 
-- A tree: each statement sits under the one whose tags start its own.
-- Each shows its statement, or its marker's short description when it has
-  one.
+- A tree: each sits under the one whose tags start its own, shown by its
+  sentence, or by its marker's description when it has one.
 - **✔ / ✘:** a statement with others below it is covered when they all are; any
   other, when a test file names it. One gap marks everything above it ✘, and
   nothing below; each ✘ says why.
@@ -83,6 +80,8 @@ tags") open the page:
   technical rule, but check for a mistyped tag.
 - In HTML, they are grouped under their first two tags, headed by the topic
   of the page that states them (`Hooks: hooks, schedule`).
+
+Links and tests:
 
 - **Doc link:** opens the Markdown source with the statement highlighted.
 - **Test link:** highlights from the marker to the test's name. A marker above

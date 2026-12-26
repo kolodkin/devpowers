@@ -65,14 +65,11 @@ Two decisions shape the layout:
   comes for a topic and wants its requirement, rule and mechanism together;
   the tags already link the layers, so folders need not.
 
-The layers stay as the table above has them; only their pages change. A
-topic's requirements are one part of its docs, and
-architecture and design share the other, its spec: architecture is the rule,
-design is the mechanism. A topic grows through three stages, with `docs/` as the
-docs root. A project skill may change the layout.
+The layers stay as in the table above. On the page, a topic has two parts: its
+requirements, and its spec, which holds both architecture (the rule) and design
+(the mechanism). It grows through three stages, with `docs/` as the docs root:
 
-**1. One page.** Every topic starts here. Above the `## Spec` heading is
-requirements; under it, spec.
+**1. One page.** Requirements above the `## Spec` heading, spec under it.
 
 ```md
 # Export
@@ -93,8 +90,8 @@ docs/export_spec.md    spec
 ```
 
 **3. A folder.** Split when the spec has about three parts of its own, or
-passes 500 lines itself. The page named after its folder is the requirements,
-for the whole topic; every other page in the folder is a spec.
+passes 500 lines itself. The page named after its folder is the topic's
+requirements; every other page in it is a spec.
 
 ```
 docs/export/
@@ -103,17 +100,16 @@ docs/export/
   xls.md               spec
 ```
 
-Then the same rules again: a part that grows enough gets its own folder,
+A part that grows enough gets its own folder by the same rules:
 `export/csv/csv.md`, with its specs beside it.
 
 - **The numbers are hints.** The writer decides when to split; a page that
   still reads well stays whole.
-- **A move changes no ID.** Tags do not depend on a page's path, so no test
-  changes.
+- **A move changes no ID**, so no test: tags do not depend on a page's path or
+  headings.
 - **A published user guide starts split**: its pages are the requirements, in
-  a folder of their own, since users read them.
+  a folder of their own.
 - **Docs for contributors** live in `docs/contributor/`.
-- **Implementation** is the module's docstring or leading comment.
 
 ## Statements and tags
 
@@ -130,8 +126,7 @@ diff and in `vmodel-view`, which lists the statement by its sentence.
 - **Each statement is a promise, not a topic**: one claim a test can pass or
   fail. "Hooks run on a schedule" names a topic; "A saved hook runs within 5
   seconds of its interval" is a promise. A marker on a heading, or on a
-  paragraph that covers several behaviors, marks a topic: split it, one marker
-  per claim.
+  paragraph of several behaviors, marks a topic: split it, one marker per claim.
 - **The writer places the marker**, anywhere in the bullet, paragraph or
   table row it marks, or on a line of its own directly above. At the very
   start of a line of text, Markdown stops formatting that line.
@@ -139,9 +134,8 @@ diff and in `vmodel-view`, which lists the statement by its sentence.
   and unique across the docs. Never reword tags a test names.
 - **Add a short description only when the sentence does not work as a row of
   `vmodel-view`**: a table row, a long statement, or two markers in one
-  paragraph. It follows the tags, `<!-- req: hooks, limits, cpu: 10 s of CPU -->`.
-  A few words: it is a label that can drift, and the sentence is what a test
-  proves.
+  paragraph. A few words after the tags, since a label can drift from its
+  sentence: `<!-- req: hooks, limits, cpu: 10 s of CPU -->`.
 - **A lower statement keeps its parent's tags and adds its own**, so the tags
   are the only link between layers:
 
@@ -153,17 +147,11 @@ diff and in `vmodel-view`, which lists the statement by its sentence.
 
 - **A statement may start at any layer.** With no parent, it stands on its
   own there; do not invent a requirement for it.
-- **The layer is never part of the tags.** The page tells requirements from
-  spec (see "Docs layout"); in a spec, a rule is architecture and a mechanism
-  is design.
-- **Tags do not follow the page's headings.** Headings order the prose; moving
-  or renaming one changes no ID.
-- **The statement reads whole without its marker**: a full sentence a reader
-  of the rendered page understands. Prose without a marker explains: context,
-  the why, an example.
-- **Guideline: if a test could prove a sentence, consider giving it a
-  marker.** Without one, it never shows up as unproved. The writer decides;
-  unmarked prose is never an error.
+- **The layer is never part of the tags.**
+- **The statement reads whole without its marker**, as a full sentence.
+- **Prose without a marker explains**: context, the why, an example. Guideline:
+  if a test could prove a sentence, consider giving it a marker, or it never
+  shows up as unproved. The writer decides; unmarked prose is never an error.
 
 A test names the statement in a comment directly above the test or group, in
 the language's comment syntax: `req:` and the tags exactly as the doc writes
@@ -179,16 +167,15 @@ outside the layer's "Proved in" location is support, not proof.
 
 ## Which statements get a test
 
-**Test the last statement of each branch. Test a parent only when the whole is
-more than its parts.** A parent is a statement whose tags start those of others;
-the last of a branch has none below it.
+A parent is a statement whose tags start those of others; the last of a branch
+has none below it.
 
 - **The last of a branch must have a test**, at whatever layer it sits. A
   requirement that nothing spells out further needs its own acceptance test.
-- **A parent's own test is a judgment, not a rule.** Write one when every part
-  could pass and the whole still fail, such as parts wired together wrongly: one
-  journey is enough. Skip it when it would repeat the tests below: "a script is
-  limited" is just its CPU, memory and time limits.
+- **Test a parent only when the whole is more than its parts**, a judgment:
+  every part could pass and the whole still fail, such as parts wired together
+  wrongly. One journey is enough. Skip it when it would repeat the tests below:
+  "a script is limited" is just its CPU, memory and time limits.
 - **A parent is proved when everything below it is.** If it promises more than
   the statements below add up to, state the missing part; do not rely on the
   parent.
@@ -204,10 +191,7 @@ share tests. A shared test lives in the higher layer's location and names
 both IDs. When such a test already walks the lower statement, add that
 statement's tags on a `req:` line of their own; do not write a second test for it.
 
-Two layers is the limit: a test naming IDs from three layers is doing too
-much — split it.
-
-A unit test names no ID.
+Split a test that names IDs from three layers. A unit test names no ID.
 
 ## Steps
 
@@ -222,9 +206,8 @@ A unit test names no ID.
    - if it settles a non-trivial choice (one solution or technology over
      another), add or update its why (see "Where a decision goes");
    - give it tags, starting with its parent's if it has one, or keep its
-     existing ones. How fine a statement is, is a judgment: write one per
-     behavior a reader would call a separate promise. Test an edge case of one
-     behavior under the same ID, or at a lower layer;
+     existing ones. Test an edge case of one behavior under the same ID, or at
+     a lower layer;
    - if the statement is the last of its branch, or a parent worth its own test
      (see "Which statements get a test"), write a test that names the ID and
      fails now. A changed number or default is a changed statement: its test
@@ -285,8 +268,8 @@ Also suggest, never require, a marker for plain prose in the diff that a
 test could prove (see "Statements and tags").
 
 Fix what fails: move a statement or test to its layer, cut the repeat and
-keep the higher one, add the missing ID or test, fix the
-`req:` line that names nothing, or split a topic into one marker per claim.
+keep the higher one, add the missing ID or test, fix the `req:` line that names
+nothing, or split a topic into one marker per claim.
 
 ## Where a decision goes
 
@@ -299,8 +282,8 @@ several pages sits on the page that states its rule; the others link to it.
 ## Writing a doc
 
 A page describes current behavior, in the present tense: no history, no
-proposals. Copy the shape of the nearest page, and
-end with the `shortify` checklist on the pages you touched.
+proposals. Copy the shape of the nearest page, and end with the `shortify`
+checklist on the pages you touched.
 
 **IMPORTANT: one fact, one layer.** State a fact once, at the highest layer
 it belongs to: what a user can observe goes in Requirements. Lower layers
