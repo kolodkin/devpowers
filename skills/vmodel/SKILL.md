@@ -110,9 +110,8 @@ In both layouts:
   lines, counted over all its pages in that place, or a reader must scroll past
   one part to find another. The number is a hint; what still reads well stays
   whole.
-- **Folders nest.** A part that outgrows its page becomes a topic in its own
-  subfolder, by the same rule and to any depth: `export/csv.md` becomes
-  `export/csv/csv.md`, with its own pages beside it.
+- **Folders nest**, to any depth: a part that outgrows its page becomes a
+  topic in its own subfolder, `export/csv/csv.md`.
 - **A move changes no ID**, so no test: tags do not depend on a page's path or
   headings.
 - **Docs for contributors** live in `docs/contributor/`.
