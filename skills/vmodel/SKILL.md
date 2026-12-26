@@ -219,7 +219,7 @@ skips the steps above; the doc and test rules still apply.
 ## Reviewing a change
 
 Audit the docs and tests the diff touches; do not walk the steps again.
-Check three things:
+Check four things:
 
 1. **Layers.** Each statement sits at the layer whose doc of record fits it
    (see "Layers"), and each test sits in its layer's "Proved in" location.
@@ -229,13 +229,15 @@ Check three things:
    every last one of a branch a test that names it; every ID a test names
    exists in a doc. A parent with no test of its own is not a finding, unless
    its parts could pass while the whole fails.
+4. **Promises.** Each marker marks one claim a test can pass or fail, not a
+   topic: no marker on a heading or on a paragraph of several behaviors.
 
 Also suggest, never require, a marker for plain prose in the diff that a
 test could prove (see "Statements and tags").
 
 Fix what fails: move a statement or test to its layer, cut the repeat and
-keep the higher one, add the missing ID or test, or fix the
-`req:` line that names nothing.
+keep the higher one, add the missing ID or test, fix the
+`req:` line that names nothing, or split a topic into one marker per claim.
 
 ## Where a decision goes
 
