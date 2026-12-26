@@ -31,7 +31,7 @@ convention `.claude/skills/vmodel/SKILL.md`, which names this one
 (`devpowers:vmodel`) and holds only what is particular to the project:
 
 - the layer table: each layer's doc of record and "Proved in" location;
-- the docs root, whose folders are the layers;
+- the docs root, and its layout where it differs from "Docs layout";
 - which layers share tests, if any;
 - entry-layer examples for step 1;
 - the commands for step 4, and the checker if there is one;
@@ -54,19 +54,56 @@ A project may merge or drop a layer; its table says so. Docs for
 contributors (testing, debugging, release) sit outside the V: no IDs, no
 tests.
 
-## Recommended docs layout
+## Docs layout
 
-The recommended layout, with `docs/` as the docs root. A project skill may
-change it.
+Pages follow topics, not layers. Requirements are one layer of a topic's docs;
+architecture and design share the other, its spec: architecture is the rule,
+design is the mechanic. A topic grows through three stages, with `docs/` as the
+docs root. A project skill may change the layout.
+
+**1. One page.** Every topic starts here. Above the `## Spec` heading is
+requirements; under it, spec.
+
+```md
+# Export
+
+You can download the current result as CSV. <!-- req: export, csv -->
+
+## Spec
+
+Rows are streamed, never held whole. <!-- req: export, csv, streaming -->
+```
+
+**2. Two pages.** Split when the spec outgrows the page: past about 500 lines,
+or when a reader of the requirements must scroll past mechanics to find them.
 
 ```
-docs/
-  requirements/    Requirements: published; what a user calls, runs, sees, configures
-  architecture/    Architecture: topology, deployment, data model, wire contracts, security
-  designs/         Design: how components work together inside the system
-  contributor/     outside the V: testing, debugging, technical debt, release
-<module>           Implementation: its docstring or leading comment
+docs/export.md         requirements
+docs/export_spec.md    spec
 ```
+
+**3. A folder.** Split when the spec has about three parts of its own, or
+passes 500 lines itself. The page named after its folder is the requirements,
+for the whole topic; every other page in the folder is a spec.
+
+```
+docs/export/
+  export.md            requirements
+  csv.md               spec
+  xls.md               spec
+```
+
+Then the same rules again: a part that grows enough gets its own folder,
+`export/csv/csv.md`, with its specs beside it.
+
+- **The numbers are hints.** The writer decides when to split; a page that
+  still reads well stays whole.
+- **A move changes no ID.** Tags do not depend on a page's path, so no test
+  changes.
+- **A published user guide starts split**: its pages are the requirements, in
+  a folder of their own, since users read them.
+- **Docs for contributors** live in `docs/contributor/`.
+- **Implementation** is the module's docstring or leading comment.
 
 ## Statements and tags
 
@@ -106,7 +143,7 @@ diff and in `vmodel-view`, which lists the statement by its sentence.
 
 - **A statement may start at any layer.** With no parent, it stands on its
   own there; do not invent a requirement for it.
-- **The layer is the doc's folder**, never part of the tags.
+- **The layer comes from the page** (see "Docs layout"), never from the tags.
 - **Tags do not follow the page's headings.** Headings order the prose; moving
   or renaming one changes no ID.
 - **The statement reads whole without its marker**: a full sentence a reader
@@ -249,8 +286,8 @@ several pages sits on the page that states its rule; the others link to it.
 
 ## Writing a doc
 
-A page holds one layer's content, in the present tense, describing current
-behavior: no history, no proposals. Copy the shape of the nearest page, and
+A page describes current behavior, in the present tense: no history, no
+proposals. Copy the shape of the nearest page, and
 end with the `shortify` checklist on the pages you touched.
 
 **IMPORTANT: one fact, one layer.** State a fact once, at the highest layer
