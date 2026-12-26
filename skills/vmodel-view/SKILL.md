@@ -76,8 +76,9 @@ tags") open the page:
   other, when a test file names it. One gap marks everything above it ✘, and
   nothing below; each ✘ says why.
 - **requirements / spec:** where the statement sits, from its page
-  (`devpowers:vmodel`, "Docs layout"). A folder named after a layer still
-  counts: `requirements/` and `user_guide/` hold requirements, any other spec.
+  (`devpowers:vmodel`, "Docs layout"). A folder named after a layer
+  decides for every page below it: `requirements/` and `user_guide/` hold
+  requirements, `architecture/` and `designs/` spec.
 - **no parent statement:** a spec statement with none above it. Fine for a
   technical rule, but check for a mistyped tag.
 - In HTML, they are grouped under their first two tags, headed by the topic

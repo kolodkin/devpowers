@@ -103,6 +103,11 @@ def place(path: str, lines: list[str], n: int, docs_root: str) -> tuple[str, str
     [('spec', 'export'), ('requirements', 'hooks'), ('spec', 'hooks')]
     >>> [place(p, [""], 1, "docs") for p in ("docs/user_guide/hooks.md", "docs/architecture/hooks.md")]
     [('requirements', 'hooks'), ('spec', 'hooks')]
+
+    A folder named after a layer decides for every page below it:
+
+    >>> [place(p, [""], 1, "docs") for p in ("docs/user_guide/object/views.md", "docs/architecture/object/object.md")]
+    [('requirements', 'object'), ('spec', 'object')]
     """
     *folders, page = path.removeprefix(docs_root + "/").removesuffix(".md").split("/")
     folder = folders[-1] if folders else ""
@@ -111,7 +116,9 @@ def place(path: str, lines: list[str], n: int, docs_root: str) -> tuple[str, str
     for line in lines[: n - 1]:
         if m := re.match(r"(#+)\s+(.*)", line):
             under = len(m[1]) if m[2].strip().lower() == "spec" else under * (len(m[1]) > under)
-    spec = page.endswith("_spec") or under or (folder and folder not in GUIDES and page != folder)
+    root = folders[0] if folders else ""
+    by_folder = root not in GUIDES if root in LAYERS else folder and page != folder
+    spec = page.endswith("_spec") or under or by_folder
     return ("spec" if spec else "requirements"), topic
 
 
