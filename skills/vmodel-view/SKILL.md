@@ -75,10 +75,13 @@ tags") open the page:
 - **✔ / ✘:** a statement with others below it is covered when they all are; any
   other, when a test file names it. One gap marks everything above it ✘, and
   nothing below; each ✘ says why.
-- **no parent statement:** it has none and is below the top layer. Fine for a
+- **requirements / spec:** the statement's layer, from its page
+  (`devpowers:vmodel`, "Docs layout"). A folder named after a layer still
+  counts: `requirements/` and `user_guide/` hold requirements, any other spec.
+- **no parent statement:** a spec statement with none above it. Fine for a
   technical rule, but check for a mistyped tag.
-- In HTML, they are grouped under their first two tags, headed by the highest
-  layer that states one (`Requirements: hooks, schedule`).
+- In HTML, they are grouped under their first two tags, headed by the topic
+  of the page that states them (`Hooks: hooks, schedule`).
 
 - **Doc link:** opens the Markdown source with the statement highlighted.
 - **Test link:** highlights from the marker to the test's name. A marker above

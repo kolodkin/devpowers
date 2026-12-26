@@ -25,10 +25,9 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vmodel-diff"))
 import networkx as nx  # noqa: E402
-from vmodel_diff import BULLET, RANK, STATED, TEST_PATH, git, named_ids, statement_id, statements  # noqa: E402
+from vmodel_diff import BULLET, STATED, TEST_PATH, git, named_ids, place, statement_id, statements  # noqa: E402
 
 TEMPLATE = Path(__file__).with_name("template.html")
-LAYERS = [r.removeprefix("docs/") for r in RANK]
 
 Span = tuple[str, int, int, str]  # path, first line, last line, link text
 
@@ -100,8 +99,9 @@ def named_tests(lines: list[str], mark: int) -> list[tuple[int, str]]:
 class Statement(NamedTuple):
     tags: list[str]
     text: str
-    layer: str  # the doc's folder under the docs root
+    layer: str  # requirements or spec
     span: Span
+    topic: str = ""
 
 
 def stated_in(path: str, text: str, docs_root: str) -> list[tuple[str, Statement]]:
@@ -110,7 +110,7 @@ def stated_in(path: str, text: str, docs_root: str) -> list[tuple[str, Statement
     The text shown is the marker's description, or without one the statement as the page shows it:
 
     >>> stated_in("docs/arch/a.md", "- It runs\n  [soon](x.md). <!-- req: run, next tick: runs on the next tick -->\n- A note.", "docs")
-    [('run/next-tick', Statement(tags=['run', 'next tick'], text='runs on the next tick', layer='arch', span=('docs/arch/a.md', 1, 2, 'doc L1-2')))]
+    [('run/next-tick', Statement(tags=['run', 'next tick'], text='runs on the next tick', layer='spec', span=('docs/arch/a.md', 1, 2, 'doc L1-2'), topic='arch'))]
     >>> [(i, p.text) for i, p in stated_in("docs/a/b.md", "| CPU | 10 s <!-- req: a, cpu --> |\n\n- It runs\n  [soon](x.md). <!-- req: a, c -->", "docs")]
     [('a/cpu', 'CPU 10 s'), ('a/c', 'It runs soon.')]
     """
@@ -122,8 +122,8 @@ def stated_in(path: str, text: str, docs_root: str) -> list[tuple[str, Statement
             words = " ".join(BULLET.sub("", STATED.sub("", x), 1).strip() for x in lines[n - 1 : end])
             words = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", words)  # a link is relative to its own page
             words = " ".join(words.replace("|", " ").split())
-        layer = path.removeprefix(docs_root + "/").split("/")[0]
-        out.append((statement_id(m[1]), Statement(m[1].split(", "), words, layer, (path, n, end, f"doc L{n}" + (f"-{end}" if end > n else "")))))
+        layer, topic = place(path, lines, n, docs_root)
+        out.append((statement_id(m[1]), Statement(m[1].split(", "), words, layer, (path, n, end, f"doc L{n}" + (f"-{end}" if end > n else "")), topic)))
     return out
 
 
@@ -277,11 +277,10 @@ class View:
         out = []
         for i in sorted(self.stated, key=lambda i: i.split("/")):
             depth = len(nx.ancestors(self.graph, i))
-            out.append((depth, i, self.stated[i], not depth and self.stated[i].layer not in TOP))
+            out.append((depth, i, self.stated[i], not depth and self.stated[i].layer != "requirements"))
         return out
 
 
-TOP = set(LAYERS[:2])  # the names a repo may give its top layer
 MARKS = ('<span class="ok" role="img" aria-label="covered">✔</span>', '<em role="img" aria-label="uncovered">✘</em>')
 ORPHANS = "Named by a test, missing from the docs"
 LOOSE_NOTE = "These name no statement. Unit tests carry none by design."
@@ -324,14 +323,14 @@ def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
             return (
                 f'<article style="--in:{depth * 22}px" data-tags="{html.escape(",".join(p.tags))}"{" data-gap" if gap else ""}>'
                 f'<div><code>{MARKS[bool(gap)]} {html.escape(", ".join(p.tags))}</code>{inline(p.text)}<br>'
-                f'<small>{html.escape(p.layer.replace("_", " "))}</small> {link(blob, p.span)}{" <small>· no parent statement</small>" * orphan}</div>'
+                f'<small>{p.layer}</small> {link(blob, p.span)}{" <small>· no parent statement</small>" * orphan}</div>'
                 f"<div>{tests_of(i)}{note}</div></article>"
             )
 
         def heading(tags: list[str], rows: list[tuple[int, str, Statement, bool]]) -> str:
-            layers = [p.layer for _, _, p, _ in rows]
-            layer = "Requirements" if TOP & set(layers) else layers[0].replace("_", " ").capitalize()
-            return html.escape(f"{layer}: {', '.join(tags)}")
+            # the topic of the page that states the group's requirement
+            topic = min((p for _, _, p, _ in rows), key=lambda p: p.layer != "requirements").topic.replace("_", " ")
+            return html.escape(f"{topic.capitalize()}: {', '.join(tags)}")
 
         # the tree is sorted by tags, so statements that share their first two are neighbours
         body = f'<section class="grouped"><h2>Statements <small>{len(v.stated)}</small></h2><p>{v.coverage()}</p>' + "".join(

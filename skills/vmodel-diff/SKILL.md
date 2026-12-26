@@ -84,8 +84,8 @@ the publishing session wakes with the artifact and the thread.
 - A sticky header sets the diff text size and **Wrap lines** (off: long
   lines scroll sideways), kept in the viewer's browser across PRs. Each
   file's name sticks under it while that file's diff scrolls past.
-- File list (`docs/requirements`, `user_guide`, `architecture`, `designs`,
-  then the rest), then one section per file with old and new line numbers.
+- File list (the docs by topic, a topic's requirements before its spec, then
+  the rest), then one section per file with old and new line numbers.
 - **Viewed** (at the top and bottom of each file) collapses it, ticks it in the list and keeps it at the top of the page.
   Ticks live in the viewer's browser (`localStorage`, one key per PR, or per branch with no PR). A tick
   is tied to that file's diff, so a new commit clears only the files it

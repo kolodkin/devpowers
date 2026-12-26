@@ -74,7 +74,7 @@ li.done::before{content:"✓";color:var(--grn);font-weight:800;margin-right:8px}
 </style></head><body>
 <div class="bar" role="toolbar" aria-label="Display"><b>V-model diff · $pr</b><select id="fs" aria-label="Text size"><option value="11">Text 11 px</option><option value="12">Text 12 px</option><option value="13" selected>Text 13 px</option><option value="14">Text 14 px</option><option value="16">Text 16 px</option><option value="18">Text 18 px</option></select><label class="tg"><input type="checkbox" id="wrap" checked> Wrap lines</label></div>
 <header class="band"><h1>V-model diff of $pr</h1>
-<p class="lede">Docs and tests of <a href="$pr_url">$pr_title</a>, against $base. Doc folders first (requirements, user guide, architecture, designs), then the rest.</p>
+<p class="lede">Docs and tests of <a href="$pr_url">$pr_title</a>, against $base. Docs first, by topic, then the rest.</p>
 <p class="pick"><select id="view" aria-label="View"><option value="md">MD diff: every Markdown file</option><option value="req">Req diff: files that name a requirement</option><option value="non">Non-req diff: docs and tests that name none</option></select>
 <select id="req" aria-label="Requirement" hidden><option value="">All requirements</option>$reqs</select></p>
 <p class="tot"><span id="tc"></span><span class="pa" id="ta"></span><span class="pd" id="td"></span></p>

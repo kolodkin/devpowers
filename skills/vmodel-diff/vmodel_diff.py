@@ -22,8 +22,8 @@ from pathlib import Path
 TEMPLATE = Path(__file__).with_name("template.html")
 
 
-# Doc folders first, in V-model order (devpowers:vmodel), then the rest.
-RANK = ("docs/requirements", "docs/user_guide", "docs/architecture", "docs/designs")
+GUIDES = {"requirements", "user_guide"}  # a folder of requirements pages, such as a published user guide
+LAYERS = GUIDES | {"architecture", "designs"}  # folders named after a layer, not a topic
 
 
 # a doc's statement holds a hidden `<!-- req: tag 1, tag 2: short description -->`, the description optional
@@ -89,6 +89,43 @@ def statements(path: str, text: str, docs_root: str) -> Iterator[tuple[int, int,
                 while more(last):
                     last += 1
             yield first, last, m
+
+
+def place(path: str, lines: list[str], n: int, docs_root: str) -> tuple[str, str]:
+    r"""(layer, topic) of the statement on line `n` of a doc (devpowers:vmodel, "Docs layout").
+
+    Spec is a `*_spec.md` page, a page not named after its folder, or the lines under a Spec heading:
+
+    >>> one = ["# Export", "A.", "## Spec", "B.", "# Other", "C."]
+    >>> [place("docs/export.md", one, n, "docs") for n in (2, 4, 6)]
+    [('requirements', 'export'), ('spec', 'export'), ('requirements', 'export')]
+    >>> [place(p, [""], 1, "docs") for p in ("docs/export_spec.md", "docs/hooks/hooks.md", "docs/hooks/schedule.md")]
+    [('spec', 'export'), ('requirements', 'hooks'), ('spec', 'hooks')]
+    >>> [place(p, [""], 1, "docs") for p in ("docs/user_guide/hooks.md", "docs/architecture/hooks.md")]
+    [('requirements', 'hooks'), ('spec', 'hooks')]
+    """
+    *folders, page = path.removeprefix(docs_root + "/").removesuffix(".md").split("/")
+    folder = folders[-1] if folders else ""
+    topic = folder if folder and folder not in LAYERS else page.removesuffix("_spec")
+    under = 0  # the level of the Spec heading the line sits under
+    for line in lines[: n - 1]:
+        if m := re.match(r"(#+)\s+(.*)", line):
+            under = len(m[1]) if m[2].strip().lower() == "spec" else under * (len(m[1]) > under)
+    spec = page.endswith("_spec") or under or (folder and folder not in GUIDES and page != folder)
+    return ("spec" if spec else "requirements"), topic
+
+
+def order(path: str, docs_root: str) -> tuple:
+    """Sort key: the docs first, by topic, a topic's requirements before its spec; then the rest by path.
+
+    >>> sorted(["tests/a.py", "docs/hooks/schedule.md", "docs/export_spec.md", "docs/hooks/hooks.md", "docs/export.md"], key=lambda p: order(p, "docs"))
+    ['docs/export.md', 'docs/export_spec.md', 'docs/hooks/hooks.md', 'docs/hooks/schedule.md', 'tests/a.py']
+    """
+    if not path.endswith(".md") or not path.startswith(docs_root + "/"):
+        return (1, "", False, path)
+    layer, topic = place(path, [], 1, docs_root)
+    # shortcut: a folder inside a topic's folder sorts as its own topic, sort by folder path if that scatters a diff
+    return (0, topic, layer == "spec", path)
 
 
 def marks(path: str, text: str, docs_root: str) -> dict[int, list[str]]:
@@ -166,7 +203,7 @@ def parse(diff: str) -> list[dict]:
             cur["lines"].append(line)
             cur["add"] += line.startswith("+")
             cur["del"] += line.startswith("-")
-    return sorted(files, key=lambda f: (next((i for i, r in enumerate(RANK) if f["path"].startswith(r)), len(RANK)), f["path"]))
+    return files
 
 
 def anchor(path: str) -> str:
@@ -253,7 +290,7 @@ def main() -> None:
     a = ap.parse_args()
     files = []
     fork = git("merge-base", a.base, "HEAD").strip()
-    for f in parse(git("diff", f"{a.base}...HEAD")):
+    for f in sorted(parse(git("diff", f"{a.base}...HEAD")), key=lambda f: order(f["path"], a.docs_root.strip("/"))):
         # shortcut: a deleted file has no HEAD text, so it lands in Non-req; read the base side if that matters
         head = subprocess.run(["git", "show", f"HEAD:{f['path']}"], capture_output=True, text=True).stdout
         f["marks"] = marks(f["path"], head, a.docs_root.strip("/"))
