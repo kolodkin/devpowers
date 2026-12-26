@@ -35,10 +35,10 @@ TAG_MARK = re.compile(rf"\s*(?:#|//|--|/?\*+)\s*req:\s*({TAGS})\s*(?:\*/)?$")  #
 TEST_PATH = re.compile(r"(^|/)(tests?|e2e|specs?)/|(^|/)test_|[._-](test|spec)\.")
 
 
-def promise_id(tags: str) -> str:
+def statement_id(tags: str) -> str:
     """A statement's ID in these scripts: one word, with a slash.
 
-    >>> promise_id("run, next tick")
+    >>> statement_id("run, next tick")
     'run/next-tick'
     """
     return tags.replace(", ", "/").replace(" ", "-")
@@ -50,7 +50,7 @@ def named_ids(line: str) -> list[str]:
     >>> named_ids("# req: run, next tick"), named_ids("(req: Request) => 1"), named_ids("x = 1")
     (['run/next-tick'], [], [])
     """
-    return [promise_id(m[1])] if (m := TAG_MARK.match(line)) else []
+    return [statement_id(m[1])] if (m := TAG_MARK.match(line)) else []
 
 
 def statements(path: str, text: str, docs_root: str) -> Iterator[tuple[int, int, re.Match[str]]]:
@@ -105,7 +105,7 @@ def marks(path: str, text: str, docs_root: str) -> dict[int, list[str]]:
     out: dict[int, list[str]] = {}
     for a, b, m in statements(path, text, docs_root):
         for n in range(a, b + 1):
-            out.setdefault(n, []).append(promise_id(m[1]))
+            out.setdefault(n, []).append(statement_id(m[1]))
     if not path.endswith(".md"):
         out |= {n: ids for n, line in enumerate(text.splitlines(), 1) if (ids := named_ids(line))}
     return out

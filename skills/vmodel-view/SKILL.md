@@ -61,21 +61,21 @@ The user's own choice of format wins over the table.
    artifact's `slug` and live `base_version`, so the link stays the same.
 
 4. Reply with the link, or the path of `vmodel.md`, and the script's one
-   line: how many promises, how many are uncovered, and how many tests have no
-   promise. Pass on any warning it prints, such as a promise stated twice.
+   line: how many statements, how many are uncovered, and how many tests have no
+   statement. Pass on any warning it prints, such as tags stated twice.
 
 ## How the page behaves
 
-Promises, the tagged statements of the docs (`devpowers:vmodel`, "Statements
-and tags"), open the page:
+The tagged statements of the docs (`devpowers:vmodel`, "Statements and
+tags") open the page:
 
-- A tree: each promise sits under the one whose tags start its own.
+- A tree: each statement sits under the one whose tags start its own.
 - Each shows its statement, or its marker's short description when it has
   one.
-- **✔ / ✘:** a promise with others below it is covered when they all are; any
+- **✔ / ✘:** a statement with others below it is covered when they all are; any
   other, when a test file names it. One gap marks everything above it ✘, and
   nothing below; each ✘ says why.
-- **no parent promise:** it has none and is below the top layer. Fine for a
+- **no parent statement:** it has none and is below the top layer. Fine for a
   technical rule, but check for a mistyped tag.
 - In HTML, they are grouped under their first two tags, headed by the highest
   layer that states one (`Requirements: hooks, schedule`).
@@ -91,7 +91,7 @@ and tags"), open the page:
 - A marker outside a test file (by path, as in `vmodel-diff`) is linked, but
   is support, not proof.
 - Two sections close the page: IDs that a test names and no doc defines, and
-  **Tests with no promise**, by file. Unit tests are there by design, since they
+  **Tests with no statement**, by file. Unit tests are there by design, since they
   carry no ID; an acceptance or system test there is missing its marker.
 
 HTML only:
@@ -99,7 +99,7 @@ HTML only:
 - The tag filter suggests the existing tags that contain what is typed; pick
   several to keep the rows that have them all.
 - The text search matches any text of a row; **Only uncovered** keeps the ✘
-  promises.
+  statements.
 - The header of the group or section on screen stays at the top.
 - Links are fixed to the commit, so later pushes do not shift the lines; a
   private repo's need a GitHub login.
