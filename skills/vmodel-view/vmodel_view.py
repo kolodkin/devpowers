@@ -1,4 +1,4 @@
-"""List every tagged statement and older `req:` marker of a repo, with its doc and the names of its tests, as HTML or Markdown.
+"""List every tagged statement of a repo's docs, with the names of its tests, as HTML or Markdown.
 
 See SKILL.md beside this file — "How the page behaves".
 
@@ -25,7 +25,7 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vmodel-diff"))
 import networkx as nx  # noqa: E402
-from vmodel_diff import BULLET, RANK, STATED, TEST_PATH, git, marks, named_ids, promise_id, statements  # noqa: E402
+from vmodel_diff import BULLET, RANK, STATED, TEST_PATH, git, named_ids, promise_id, statements  # noqa: E402
 
 TEMPLATE = Path(__file__).with_name("template.html")
 LAYERS = [r.removeprefix("docs/") for r in RANK]
@@ -60,15 +60,15 @@ def test_name(text: str) -> str | None:
 def named_tests(lines: list[str], mark: int) -> list[tuple[int, str]]:
     r"""(line, name) of the tests a marker on line `mark` speaks for: one test, or all in the group, loop or file below it.
 
-    >>> named_tests(["# req: r/a/x", "@parametrize(", "    'q', [1],", ")", "def test_it_works(q): ...", "def test_b(): ..."], 1)
+    >>> named_tests(["# req: r, a", "@parametrize(", "    'q', [1],", ")", "def test_it_works(q): ...", "def test_b(): ..."], 1)
     [(5, 'it works')]
-    >>> named_tests(["// req: r/a/x", "describe('a run', () => {", "  test(", "    'wins', f)", "  it('ends', f)", "})", "test('b', f)"], 1)
+    >>> named_tests(["// req: r, a", "describe('a run', () => {", "  test(", "    'wins', f)", "  it('ends', f)", "})", "test('b', f)"], 1)
     [(3, 'a run: wins'), (5, 'a run: ends')]
-    >>> named_tests(["// req: r/a/x", "for (const c of C) {", "  test(`it's ${c}`, f)", "}", "test('b', f)"], 1)
+    >>> named_tests(["// req: r, a", "for (const c of C) {", "  test(`it's ${c}`, f)", "}", "test('b', f)"], 1)
     [(3, "it's ${c}")]
-    >>> named_tests(["# req: r/a/x", "import x", "def test_a(): ...", "def test_b(): ...", "# req: r, a, y", "def test_c(): ..."], 1)
+    >>> named_tests(["# req: r, a", "import x", "def test_a(): ...", "def test_b(): ...", "# req: r, a, y", "def test_c(): ..."], 1)
     [(3, 'a'), (4, 'b')]
-    >>> named_tests(["// req: r/a/x", "func TestOther(t *testing.T) {}"], 1)
+    >>> named_tests(["// req: r, a", "func TestOther(t *testing.T) {}"], 1)
     []
     """
     # shortcut: knows pytest and Jest/Vitest/Playwright names, others show the line number; add a pattern when a repo needs it
@@ -81,7 +81,7 @@ def named_tests(lines: list[str], mark: int) -> list[tuple[int, str]]:
     group = ""
     for n in range(start, len(lines)):
         line = lines[n]
-        if any("/" in i for i in named_ids(line)):
+        if named_ids(line):
             break
         if not line.strip():
             continue
@@ -127,42 +127,24 @@ def promises(path: str, text: str, docs_root: str) -> list[tuple[str, Promise]]:
     return out
 
 
-def spans(path: str, text: str, docs_root: str) -> list[tuple[str, Span]]:
-    r"""Each ID in a file with the lines to highlight: a doc's block without its last blank lines, or a test.
+def spans(path: str, text: str) -> list[tuple[str, Span]]:
+    r"""Each ID a code file names, with the lines to highlight: from the marker to its test, or each test of its group.
 
-    >>> spans("docs/r/a.md", "<!-- req: x -->\nX.\n\n<!-- req: y -->\nY.\n", "docs")
-    [('r/a/x', ('docs/r/a.md', 1, 2, 'doc L1-2')), ('r/a/y', ('docs/r/a.md', 4, 5, 'doc L4-5'))]
-    >>> spans("docs/r/a.md", "- A tagged statement is a promise, not a topic. <!-- req: r, a, z -->", "docs")
-    []
-    >>> spans("tests/a.py", "# req: r/a/x, r/a/y\ndef test_z(): ...\n# req: r/a/x", "docs")
-    [('r/a/x', ('tests/a.py', 1, 2, 'z')), ('r/a/y', ('tests/a.py', 1, 2, 'z')), ('r/a/x', ('tests/a.py', 3, 3, 'L3'))]
-    >>> spans("tests/a.py", "# req: run, save\n# req: run, next tick\ndef test_z(): ...", "docs")
-    [('run/save', ('tests/a.py', 1, 3, 'z')), ('run/next-tick', ('tests/a.py', 2, 3, 'z'))]
-
-    An ID always has a slash, which tells it from a typed parameter; a page outside the docs root has no ID:
-
-    >>> spans("src/app.ts", "(req: Request) => 1", "docs") + spans("README.md", "<!-- req: x -->", "docs")
+    >>> spans("tests/a.py", "# req: run, save\n# req: run, next tick\ndef test_z(): ...\n# req: run, save")
+    [('run/save', ('tests/a.py', 1, 3, 'z')), ('run/next-tick', ('tests/a.py', 2, 3, 'z')), ('run/save', ('tests/a.py', 4, 4, 'L4'))]
+    >>> spans("src/app.ts", "(req: Request) => 1") + spans("docs/a.md", "<!-- req: a, b -->")
     []
     """
-    md = path.endswith(".md")
-    if md and not path.startswith(docs_root + "/"):
+    if path.endswith(".md"):
         return []
     lines = text.splitlines()
     out: list[tuple[str, Span]] = []
-    # the tagged statements are `promises`; here, only the older markers
-    for n, ids in marks(path, text, docs_root, tagged=False).items():
-        ids = [i for i in ids if "/" in i]
-        if not ids or not lines[n - 1].strip():
-            continue
-        if md:
-            i = ids[0]
-            first = out.pop()[1][1] if out and out[-1][0] == i else n
-            out.append((i, (path, first, n, f"doc L{first}-{n}")))
-            continue
-        tests = named_tests(lines, n)
-        # one test: from its marker to its name; several: each on its own line
-        found = [(n, tests[0][0], tests[0][1])] if len(tests) == 1 else [(t, t, name) for t, name in tests] or [(n, n, f"L{n}")]
-        out += [(i, (path, *f)) for i in ids for f in found]
+    for n, line in enumerate(lines, 1):
+        for i in named_ids(line):
+            tests = named_tests(lines, n)
+            # one test: from its marker to its name; several: each on its own line
+            found = [(n, tests[0][0], tests[0][1])] if len(tests) == 1 else [(t, t, name) for t, name in tests] or [(n, n, f"L{n}")]
+            out += [(i, (path, *f)) for f in found]
     return out
 
 
@@ -243,24 +225,17 @@ def by_file(ss: list[Span]) -> list[tuple[str, list[Span]]]:
 
 
 class View:
-    """What both formats show: the promises as a tree, sections of topics, each with its doc and tests, then the tests with no topic."""
+    """What both formats show: the promises as a tree, each with its doc and tests, then the tests with no promise."""
 
-    def __init__(self, found: list[tuple[str, Span]], loose: list[Span], stated: dict[str, Promise] | None = None) -> None:
-        self.docs: dict[str, list[Span]] = {}
+    def __init__(self, found: list[tuple[str, Span]], loose: list[Span], stated: dict[str, Promise]) -> None:
         self.tests: dict[str, list[Span]] = {}
         self.loose = loose
-        self.stated = stated or {}
+        self.stated = stated
         for i, s in found:
-            (self.docs if s[0].endswith(".md") else self.tests).setdefault(i, []).append(s)
+            self.tests.setdefault(i, []).append(s)
         # a marker outside the tests is support, not proof (devpowers:vmodel)
         self.proved = {i for i, ss in self.tests.items() if any(TEST_PATH.search(s[0]) for s in ss)}
-        layers: dict[str, list[str]] = {}
-        for i in sorted(self.docs):
-            layers.setdefault(i.split("/")[0], []).append(i)
-        order = sorted(layers, key=lambda x: (LAYERS.index(x) if x in LAYERS else len(LAYERS), x))
-        self.sections = [(x.replace("_", " ").capitalize(), layers[x]) for x in order]
-        if orphans := sorted(self.tests.keys() - self.docs.keys() - self.stated.keys()):
-            self.sections.append(("Named by a test, missing from the docs", orphans))
+        self.orphans = sorted(self.tests.keys() - self.stated.keys())  # named by a test, stated by no doc
 
         # each promise under the longest one whose tags start its own
         self.graph = nx.DiGraph()
@@ -270,8 +245,8 @@ class View:
                 self.graph.add_edge(max(above, key=len), i)
         self.uncovered = {i: why for i in self.stated if (why := self.missing(i))}
         self.counts = {
-            "promises": len(self.stated), "total": len(self.docs), "tests": len({s for ss in self.tests.values() for s in ss}),
-            "untested": len(self.docs.keys() - self.proved) + len(self.uncovered), "loose": len(loose),
+            "promises": len(self.stated), "tests": len({s for ss in self.tests.values() for s in ss}),
+            "untested": len(self.uncovered), "loose": len(loose),
         }
 
     def missing(self, i: str) -> str:
@@ -308,7 +283,8 @@ class View:
 
 TOP = set(LAYERS[:2])  # the names a repo may give its top layer
 MARKS = ('<span class="ok" role="img" aria-label="covered">✔</span>', '<em role="img" aria-label="uncovered">✘</em>')
-LOOSE_NOTE = "No marker names a topic for these. Unit tests carry none by design."
+ORPHANS = "Named by a test, missing from the docs"
+LOOSE_NOTE = "These name no promise. Unit tests carry none by design."
 
 
 def link(blob: str, span: Span) -> str:
@@ -337,15 +313,7 @@ def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
     def tests_of(i: str) -> str:
         return "".join(f"<h3>{html.escape(path)}</h3>{items(ss)}" for path, ss in by_file(v.tests.get(i, [])))
 
-    def row(i: str) -> str:
-        doc = " ".join(link(blob, s) for s in v.docs.get(i, [])) or "<em>no doc</em>"
-        gap = "" if i in v.proved else "<em>uncovered</em>"
-        tags = html.escape(i.replace("/", ","))
-        return f'<article data-tags="{tags}"{" data-gap" if gap else ""}><div><code>{html.escape(i)}</code> {doc}</div><div>{tests_of(i)}{gap}</div></article>'
-
-    body = "".join(
-        f'<section><h2>{html.escape(title)} <small>{len(ids)}</small></h2>{"".join(map(row, ids))}</section>' for title, ids in v.sections
-    )
+    body = ""
     if v.stated:
         def promise(depth: int, i: str, p: Promise, orphan: bool) -> str:
             gap = v.uncovered.get(i)
@@ -369,9 +337,14 @@ def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
         body = f'<section class="grouped"><h2>Promises <small>{len(v.stated)}</small></h2><p>{v.coverage()}</p>' + "".join(
             f'<div class="group"><h3>{heading(tags, rows)} <small></small></h3>{"".join(promise(*r) for r in rows)}</div>'
             for tags, rows in ((tags, list(g)) for tags, g in groupby(v.tree(), key=lambda r: r[2].tags[:2]))
-        ) + "</section>" + body
+        ) + "</section>"
+    if v.orphans:
+        body += f'<section><h2>{ORPHANS} <small>{len(v.orphans)}</small></h2>' + "".join(
+            f'<article data-tags="{html.escape(i.replace("/", ","))}"><div><code>{html.escape(i.replace("/", ", "))}</code></div><div>{tests_of(i)}</div></article>'
+            for i in v.orphans
+        ) + "</section>"
     if v.loose:
-        body += f'<section><h2>Tests with no topic <small>{len(v.loose)}</small></h2><p>{LOOSE_NOTE}</p>' + "".join(
+        body += f'<section><h2>Tests with no promise <small>{len(v.loose)}</small></h2><p>{LOOSE_NOTE}</p>' + "".join(
             f'<article data-n="{len(ss)}"><div><code>{html.escape(path)}</code></div><div>{items(ss)}</div></article>' for path, ss in by_file(v.loose)
         ) + "</section>"
     return string.Template(TEMPLATE.read_text(encoding="utf-8")).substitute(
@@ -402,25 +375,31 @@ def md_text(text: str) -> str:
 def markdown(v: View, cases: Cases, repo: str, up: str) -> str:
     r"""The same view as Markdown; `up` leads from its folder to the repo root, so the links are relative.
 
-    >>> v = View([("r/a/x", ("docs/r/a.md", 1, 2, "doc L1-2")), ("r/a/x", ("tests/a.py", 4, 5, "it works"))], [("tests/a.py", 9, 9, "z")])
+    >>> stated = {"a/b": Promise(["a", "b"], "It works.", "requirements", ("docs/requirements/a.md", 1, 1, "doc L1"))}
+    >>> v = View([("a/b", ("tests/a.py", 4, 5, "it works")), ("a/x", ("tests/a.py", 7, 7, "L7"))], [("tests/a.py", 9, 9, "z")], stated)
     >>> print(markdown(v, {("tests/a.py", "test_it_works"): ["q[1]"]}, "app", ""))
     # V-model view of app
     <BLANKLINE>
-    0 promises, 1 topics and 1 tests: 0 uncovered, and 1 tests with no topic.
+    1 promises and 2 tests: 0 uncovered, and 1 tests with no promise.
     <BLANKLINE>
-    ## R (1)
+    ## Promises (1)
     <BLANKLINE>
-    ### `r/a/x`
+    1 covered, 0 uncovered. A promise with others below it is covered when they all are; any other, when a test names it.
     <BLANKLINE>
-    [doc L1-2](docs/r/a.md#L1-L2)
+    - ✔ **a, b:** It works. [doc L1](docs/requirements/a.md#L1) _requirements_
+      - `tests/a.py`
+        - [it works](tests/a.py#L4-L5)
+          - q\[1\]
     <BLANKLINE>
-    - `tests/a.py`
-      - [it works](tests/a.py#L4-L5)
-        - q\[1\]
+    ## Named by a test, missing from the docs (1)
     <BLANKLINE>
-    ## Tests with no topic (1)
+    - `a, x`
+      - `tests/a.py`
+        - [L7](tests/a.py#L7)
     <BLANKLINE>
-    No marker names a topic for these. Unit tests carry none by design.
+    ## Tests with no promise (1)
+    <BLANKLINE>
+    These name no promise. Unit tests carry none by design.
     <BLANKLINE>
     - `tests/a.py`
       - [z](tests/a.py#L9)
@@ -442,7 +421,7 @@ def markdown(v: View, cases: Cases, repo: str, up: str) -> str:
     n = v.counts
     out = [
         f"# V-model view of {md_text(repo)}", "",
-        f"{n['promises']} promises, {n['total']} topics and {n['tests']} tests: {n['untested']} uncovered, and {n['loose']} tests with no topic.", "",
+        f"{n['promises']} promises and {n['tests']} tests: {n['untested']} uncovered, and {n['loose']} tests with no promise.", "",
     ]
     if v.stated:
         out += [f"## Promises ({len(v.stated)})", "", v.coverage(), ""]
@@ -451,20 +430,19 @@ def markdown(v: View, cases: Cases, repo: str, up: str) -> str:
             out.append(f"{pad}- {'✘' if i in v.uncovered else '✔'} **{', '.join(p.tags)}:** {p.text} {to(p.span)} _{md_text(p.layer)}_" + " · no parent promise" * orphan + (f" **uncovered: {v.uncovered[i]}**" if i in v.uncovered else ""))
             out += items(v.tests.get(i, []), pad + "  ")
         out.append("")
-    for title, ids in v.sections:
-        out += [f"## {title} ({len(ids)})", ""]
-        for i in ids:
-            out += [f"### `{i}`", "", " ".join(map(to, v.docs.get(i, []))) or "**no doc**", ""]
-            out += items(v.tests.get(i, [])) + ["- **uncovered**"] * (i not in v.proved) + [""]
+    if v.orphans:
+        out += [f"## {ORPHANS} ({len(v.orphans)})", ""]
+        for i in v.orphans:
+            out += [f"- `{i.replace('/', ', ')}`", *items(v.tests[i], "  ")]
+        out.append("")
     if v.loose:
-        out += [f"## Tests with no topic ({len(v.loose)})", "", LOOSE_NOTE, "", *items(v.loose), ""]
+        out += [f"## Tests with no promise ({len(v.loose)})", "", LOOSE_NOTE, "", *items(v.loose), ""]
     return "\n".join(out)
 
 
 def read_repo(top: str, sha: str | None) -> dict[str, str]:
     """Text of each file with a marker or readable tests: at commit `sha`, or as on disk, new files included."""
-    find = ["-e", "req:"]
-    where = [*find, sha] if sha else ["--untracked", *find]
+    where = ["-e", "req:", sha] if sha else ["--untracked", "-e", "req:"]
     grep = subprocess.run(["git", "-C", top, "grep", "-zlI", *where], capture_output=True, text=True)
     if grep.returncode > 1:  # 1 is "no match"
         sys.exit(grep.stderr)
@@ -484,12 +462,12 @@ def read_repo(top: str, sha: str | None) -> dict[str, str]:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="List every tagged statement and req: marker with its tests.")
+    ap = argparse.ArgumentParser(description="List every tagged statement with its tests.")
     kind = ap.add_mutually_exclusive_group(required=True)
     kind.add_argument("--html", action="store_true", help="a page of the pushed commit, linked to GitHub; needs --repo-url")
     kind.add_argument("--md", action="store_true", help="a Markdown file of the working files, linked to them")
     ap.add_argument("--repo-url", help="https://github.com/OWNER/REPO")
-    ap.add_argument("--docs-root", default="docs", help="a requirement ID is the page's path under it")
+    ap.add_argument("--docs-root", default="docs", help="the folder whose docs state the promises")
     ap.add_argument("--tests", type=Path, action="append", default=[], help="a framework's list of tests, to show parametrized cases; repeatable")
     ap.add_argument("--out", type=Path, help="default: .vmodel-view/index.html, or vmodel.md in the repo root")
     a = ap.parse_args()
@@ -509,7 +487,7 @@ def main() -> None:
                 was = stated[i].span
                 print(f"warning: {i} is stated twice, at {was[0]}:{was[1]} and {path}:{p.span[1]}; the page shows the second", file=sys.stderr)
             stated[i] = p
-        here = spans(path, text, docs_root)
+        here = spans(path, text)
         found += here
         if is_code(path):
             loose += untagged(path, text, {s[2] for _, s in here})
@@ -529,7 +507,7 @@ def main() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8")
     n = view.counts
-    print(f"{out}: {n['promises']} promises, {n['total']} topics, {n['untested']} uncovered, {n['loose']} tests with no topic")
+    print(f"{out}: {n['promises']} promises, {n['untested']} uncovered, {n['loose']} tests with no promise")
 
 
 if __name__ == "__main__":

@@ -44,7 +44,7 @@ The GitHub skills need an authenticated `gh` CLI (`gh auth login`, or `GH_TOKEN`
   - MCP: `claude-artifacts` (to publish)
   - CLI: `gh` (for the PR lookup)
   - CLI: `git`, `python3`
-- **vmodel-view** — List every tagged statement (and older `req:` marker) in the repo as a tree, each with its doc line and the names of its tests, marking what is covered and what is not: `--html` for a claude.ai artifact linked to GitHub, or `--md` for a local `vmodel.md` linked to the working files.
+- **vmodel-view** — List every tagged statement in the repo as a tree, each with its doc line and the names of its tests, marking what is covered and what is not: `--html` for a claude.ai artifact linked to GitHub, or `--md` for a local `vmodel.md` linked to the working files.
   - MCP: `claude-artifacts` (to publish the HTML)
   - CLI: `git`, `uv` (or `python3` with `networkx`)
 - **demo-recorder** — Record a short demo video (MP4, optional GIF) of anything that runs in a browser or a terminal from a YAML scenario: Playwright drives and records headless Chromium, terminal scenes play in a mock xterm.js window in the same tab, with captions, a visible cursor, title cards and generated background music. Can mix an app with a terminal or AI agent without reloading the page. Reuses the project's Playwright setup and e2e selectors when it has them.

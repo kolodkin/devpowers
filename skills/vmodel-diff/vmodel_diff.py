@@ -26,19 +26,17 @@ TEMPLATE = Path(__file__).with_name("template.html")
 RANK = ("docs/requirements", "docs/user_guide", "docs/architecture", "docs/designs")
 
 
-# a statement ends with a hidden `<!-- req: tag 1, tag 2: short description -->`; two tags tell it from an older marker
+# a doc's statement holds a hidden `<!-- req: tag 1, tag 2: short description -->`, the description optional
 TAG = r"[a-z0-9]+(?:[ -][a-z0-9]+)*"
 TAGS = rf"{TAG}(?:, {TAG})+"
 STATED = re.compile(rf"<!--\s*req:\s*({TAGS})(?::\s*(.*?))?\s*-->")
 BULLET = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
-DOC_MARK = re.compile(r"<!--\s*req:\s*([a-z0-9-]+)\s*-->")
 TAG_MARK = re.compile(rf"\s*(?:#|//|--|/?\*+)\s*req:\s*({TAGS})\s*(?:\*/)?$")  # a statement's tags as written
-TEST_MARK = re.compile(r"\breq:\s*([\w/-]+(?:\s*,\s*[\w/-]+)*)")
 TEST_PATH = re.compile(r"(^|/)(tests?|e2e|specs?)/|(^|/)test_|[._-](test|spec)\.")
 
 
 def promise_id(tags: str) -> str:
-    """A statement's ID in these scripts and in older tests: one word, with a slash.
+    """A statement's ID in these scripts: one word, with a slash.
 
     >>> promise_id("run, next tick")
     'run/next-tick'
@@ -47,14 +45,12 @@ def promise_id(tags: str) -> str:
 
 
 def named_ids(line: str) -> list[str]:
-    """The IDs a test's line names: one statement by its tags, or older IDs with slashes, comma-separated.
+    """The ID a test's comment line names: one statement, by its tags as the doc writes them.
 
-    >>> named_ids("# req: run, next tick"), named_ids("// req: run/next-tick, r/page/slug"), named_ids("x = 1")
-    (['run/next-tick'], ['run/next-tick', 'r/page/slug'], [])
+    >>> named_ids("# req: run, next tick"), named_ids("(req: Request) => 1"), named_ids("x = 1")
+    (['run/next-tick'], [], [])
     """
-    if m := TAG_MARK.match(line):
-        return [promise_id(m[1])]
-    return re.split(r"\s*,\s*", m[1]) if (m := TEST_MARK.search(line)) else []
+    return [promise_id(m[1])] if (m := TAG_MARK.match(line)) else []
 
 
 def statements(path: str, text: str, docs_root: str) -> Iterator[tuple[int, int, re.Match[str]]]:
@@ -95,46 +91,23 @@ def statements(path: str, text: str, docs_root: str) -> Iterator[tuple[int, int,
             yield first, last, m
 
 
-def marks(path: str, text: str, docs_root: str, tagged: bool = True) -> dict[int, list[str]]:
+def marks(path: str, text: str, docs_root: str) -> dict[int, list[str]]:
     r"""Line number -> requirement IDs to highlight there (devpowers:vmodel).
 
-    A doc's tagged statement is the block its marker sits in; an older one
-    runs from its marker to the next marker, statement or heading. `tagged=False` leaves the statements out.
+    A doc's statement is the block its marker sits in.
     A test file highlights only the marker line, since a test's end is per-language.
 
-    >>> marks("docs/requirements/export.md", "# Export\n<!-- req: csv -->\nA CSV.\n## Other\ntext", "docs")
-    {2: ['requirements/export/csv'], 3: ['requirements/export/csv']}
     >>> marks("docs/requirements/export.md", "- A CSV\n  downloads. <!-- req: export, csv: csv download -->\n- A note.", "docs")
     {1: ['export/csv'], 2: ['export/csv']}
-    >>> marks("docs/requirements/export.md", "<!-- req: csv -->\nA CSV.\n- A file. <!-- req: export, xls -->", "docs", tagged=False)
-    {1: ['requirements/export/csv'], 2: ['requirements/export/csv']}
-    >>> marks("tests/test_x.py", "import x\n# req: requirements/a/b, requirements/a/c\ndef test(): ...", "docs")
-    {2: ['requirements/a/b', 'requirements/a/c']}
+    >>> marks("tests/test_x.py", "import x\n# req: export, csv\ndef test(): ...", "docs")
+    {2: ['export/csv']}
     """
     out: dict[int, list[str]] = {}
-    stated: dict[int, list[str]] = {}
     for a, b, m in statements(path, text, docs_root):
         for n in range(a, b + 1):
-            stated.setdefault(n, []).append(promise_id(m[1]))
-    cur, fenced = None, False
-    for n, line in enumerate(text.splitlines(), 1):
-        if path.endswith(".md"):
-            fence = line.lstrip().startswith("```")
-            fenced ^= fence
-            if n in stated:
-                cur = None
-                if tagged:
-                    out[n] = stated[n]
-            elif fenced or fence:  # a line of a code block starts and ends nothing
-                pass
-            elif m := DOC_MARK.search(line):
-                cur = f"{path.removeprefix(docs_root + '/').removesuffix('.md')}/{m[1]}"
-            elif line.startswith("#"):
-                cur = None
-            if cur:
-                out[n] = [cur]
-        elif ids := named_ids(line):
-            out[n] = ids
+            out.setdefault(n, []).append(promise_id(m[1]))
+    if not path.endswith(".md"):
+        out |= {n: ids for n, line in enumerate(text.splitlines(), 1) if (ids := named_ids(line))}
     return out
 
 
@@ -275,7 +248,7 @@ def main() -> None:
     ap.add_argument("--pr-title", help="defaults to the branch name")
     ap.add_argument("--pr-url", required=True, help="the PR, or without one the branch's /compare/ URL")
     ap.add_argument("--base", default="origin/main", help="compared as BASE...HEAD")
-    ap.add_argument("--docs-root", default="docs", help="a requirement ID is the page's path under it")
+    ap.add_argument("--docs-root", default="docs", help="the folder whose docs state the requirements")
     ap.add_argument("--out", default=".vmodel-diff/index.html")
     a = ap.parse_args()
     files = []

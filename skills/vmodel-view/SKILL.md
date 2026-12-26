@@ -1,12 +1,12 @@
 ---
 name: vmodel-view
-description: Use when the user wants to see every requirement of a repo, not just a branch's changes, e.g. "vmodel view", "list the requirements", "show the req markers by layer", "which requirements have no test". Lists every tagged statement of the docs as a tree, marked covered or not, and every older `req:` marker by layer, each with a link to its doc and the names of its tests, each link landing on its lines: an HTML page published as a claude.ai artifact in a cloud session, or a local `vmodel.md` in a checkout. For a branch's or PR's doc and test changes, use vmodel-diff.
+description: Use when the user wants to see every requirement of a repo, not just a branch's changes, e.g. "vmodel view", "list the requirements", "show the req markers by layer", "which requirements have no test". Lists every tagged statement of the docs as a tree, marked covered or not, each with a link to its doc and the names of its tests, each link landing on its lines: an HTML page published as a claude.ai artifact in a cloud session, or a local `vmodel.md` in a checkout. For a branch's or PR's doc and test changes, use vmodel-diff.
 ---
 
 # V-model view page
 
-`vmodel_view.py` lists every tagged statement of the docs and every older
-`req:` marker (`devpowers:vmodel`), with the tests that name it. It imports the
+`vmodel_view.py` lists every tagged statement of the docs (`devpowers:vmodel`), with the
+tests that name it. It imports the
 parsers from the `vmodel-diff` skill, so keep the two folders side by side. It
 writes one of two formats:
 
@@ -61,8 +61,8 @@ The user's own choice of format wins over the table.
    artifact's `slug` and live `base_version`, so the link stays the same.
 
 4. Reply with the link, or the path of `vmodel.md`, and the script's one
-   line: how many promises and topics, how many are uncovered, and how many
-   tests have no topic. Pass on any warning it prints, such as a promise stated twice.
+   line: how many promises, how many are uncovered, and how many tests have no
+   promise. Pass on any warning it prints, such as a promise stated twice.
 
 ## How the page behaves
 
@@ -80,16 +80,6 @@ and tags"), open the page:
 - In HTML, they are grouped under their first two tags, headed by the highest
   layer that states one (`Requirements: hooks, schedule`).
 
-Older `<!-- req: slug -->` markers follow, as topics:
-
-- One section per layer, the first folder of the ID: requirements, user
-  guide, architecture, designs, then any other.
-- A topic is not one requirement: the names of its tests, listed under it by
-  file, are what it promises.
-- **uncovered** marks a topic no test file names.
-
-For both:
-
 - **Doc link:** opens the Markdown source with the statement highlighted.
 - **Test link:** highlights from the marker to the test's name. A marker above
   a group, a loop or a file's imports lists every test there, up to the next
@@ -101,16 +91,15 @@ For both:
 - A marker outside a test file (by path, as in `vmodel-diff`) is linked, but
   is support, not proof.
 - Two sections close the page: IDs that a test names and no doc defines, and
-  **Tests with no topic**, by file. Unit tests are there by design, since they
+  **Tests with no promise**, by file. Unit tests are there by design, since they
   carry no ID; an acceptance or system test there is missing its marker.
 
 HTML only:
 
 - The tag filter suggests the existing tags that contain what is typed; pick
-  several to keep the rows that have them all. A topic's tags are its path
-  parts.
+  several to keep the rows that have them all.
 - The text search matches any text of a row; **Only uncovered** keeps the ✘
-  promises and the uncovered topics.
+  promises.
 - The header of the group or section on screen stays at the top.
 - Links are fixed to the commit, so later pushes do not shift the lines; a
   private repo's need a GitHub login.

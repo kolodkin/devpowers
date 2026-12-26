@@ -39,7 +39,7 @@ branch, base and arguments, same bytes.
 
    `--base` defaults to `origin/main`; pass `--base origin/BRANCH` for
    another default branch, and `--docs-root DIR` when the docs root is not
-   `docs` (a requirement ID is the page's path under it).
+   `docs` (only pages under it state requirements).
 
 3. Publish it with the claude-artifacts `publish_files` tool, the file
    `.vmodel-diff/index.html` served as `index.html`:
@@ -75,9 +75,8 @@ the publishing session wakes with the artifact and the thread.
   - **Req diff**: files that name a requirement. A second dropdown picks one
     requirement seen in the diff, or all: it narrows the page to the files
     naming that requirement anywhere and highlights it. In a doc the highlight runs
-    over the bullet, paragraph or table row its marker sits in (`<!-- req: tag 1, tag 2: ... -->`), or from an older
-    `req:` marker to the next marker or heading; in a test it is the marker
-    line only.
+    over the bullet, paragraph or table row its marker sits in
+    (`<!-- req: tag 1, tag 2 -->`); in a test it is the marker line only.
   - **Non-req diff**: docs and tests that name no requirement.
 - A marker outside the diff's context lines is not highlighted or listed in
   the dropdown (its file still shows under **All**), and a deleted

@@ -123,13 +123,6 @@ def test_csv_download():
 The statement comes from the doc, not from the test: write it first. A `req:` line
 outside the layer's "Proved in" location is support, not proof.
 
-**Older markers.** A page may still use `<!-- req: slug -->`, one word, above a paragraph,
-its ID being the page's path under the docs root plus the slug
-(`requirements/export/csv-download`), and a test may still name tags joined by
-`/`, with `-` for spaces (`# req: export/csv, export/xls`). Both forms work side
-by side. When a change edits such a page, convert it whole, with the tests that
-name it, unless the project's checker reads only the old form.
-
 ## Which statements get a test
 
 **Test the last statement of each branch. Test a parent only when the whole is
