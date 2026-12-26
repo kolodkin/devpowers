@@ -69,7 +69,7 @@ $tree_css/* Req diff: the tree of statements in place of the file list; the othe
 body:not(.req) :is(.tree,#part,.filters>div,.filters>label),body.req #files{display:none}
 .diff tr.hl td:last-child{box-shadow:inset 4px 0 var(--selbar);background-image:linear-gradient(var(--selbg),var(--selbg))}
 .prog button{font:inherit;color:var(--ink);padding:4px 14px;margin-left:12px;cursor:pointer;min-height:32px}
-@media(max-width:600px){main.band{padding-inline:0}#files ol,main section,.scroll{border-radius:0;border-inline:0}.diff td{padding:0 6px}main section{padding:12px 0}main section h2,.ft{padding-inline:12px}.diff td:first-child{padding-left:2px}}
+@media(max-width:600px){.bar b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.filters{gap:8px}.filters>div,.filters select{flex:1 1 140px}.band.tree{padding-inline:0}.tree section{border-radius:0;border-inline:0}main.band{padding-inline:0}#files ol,main section,.scroll{border-radius:0;border-inline:0}.diff td{padding:0 6px}main section{padding:12px 0}main section h2,.ft{padding-inline:12px}.diff td:first-child{padding-left:2px}}
 </style></head><body>
 <div class="bar" role="toolbar" aria-label="Display"><b>V-model diff · $pr</b><select id="fs" aria-label="Text size"><option value="11">Text 11 px</option><option value="12">Text 12 px</option><option value="13" selected>Text 13 px</option><option value="14">Text 14 px</option><option value="16">Text 16 px</option><option value="18">Text 18 px</option></select><label class="tg"><input type="checkbox" id="wrap" checked> Wrap lines</label></div>
 <header class="band" id="top"><h1>V-model diff of $pr</h1>
