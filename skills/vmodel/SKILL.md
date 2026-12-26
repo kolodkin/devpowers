@@ -56,55 +56,64 @@ tests.
 
 ## Docs layout
 
-Two decisions shape the layout:
+**It grows on demand.** A topic starts as one page and splits only when it
+must. **Why:** the simplest layout that still reads well is the one people keep
+up to date; folders made ahead of need stay half empty.
 
-- **It grows on demand.** A topic starts as one page and splits only when it
-  must. **Why:** the simplest layout that still reads well is the one people
-  keep up to date; folders made ahead of need stay half empty.
-- **Topic over layer.** Pages follow topics, not layers. **Why:** a reader
-  comes for a topic and wants its requirement, rule and mechanism together;
-  the tags already link the layers, so folders need not.
-
-The layers stay as in the table above. On the page, a topic has two parts: its
+The layers stay as in the table above. In the docs a topic has two parts: its
 requirements, and its spec, which holds both architecture (the rule) and design
-(the mechanism). It grows in two stages, with `docs/` as the docs root:
+(the mechanism). One question picks the layout: **is there a published user
+guide?** `docs/` is the docs root in both.
 
-**1. One page.** Requirements above the `## Spec` heading, spec under it.
+**No guide: a topic's two parts sit together.** **Why:** a reader comes for a
+topic and wants its requirement, rule and mechanism in one place.
 
-```md
-# Export
+1. One page, requirements above the `## Spec` heading and spec under it:
 
-You can download the current result as CSV. <!-- req: export, csv -->
+   ```md
+   # Export
 
-## Spec
+   You can download the current result as CSV. <!-- req: export, csv -->
 
-Rows are streamed, never held whole. <!-- req: export, csv, streaming -->
+   ## Spec
+
+   Rows are streamed, never held whole. <!-- req: export, csv, streaming -->
+   ```
+
+2. A folder. The page named after it is the topic's requirements; every other
+   page in it is spec. Start with one `spec.md`, and give a part its own page
+   when it needs one:
+
+   ```
+   docs/export/
+     export.md            requirements
+     spec.md              spec
+     csv.md               spec of one part
+   ```
+
+**A guide: a folder for each part.** **Why:** the guide already holds the
+requirements, so a topic folder would hold only a spec.
+
+```
+docs/user_guide/export.md        requirements, published
+docs/architecture/export.md      spec
 ```
 
-**2. A folder.** Split when one page is not enough: past about 500 lines, or
-when a reader of the requirements must scroll past mechanics to find them. The
-page named after its folder is the topic's requirements; every other page in
-it is spec. Start with one `spec.md`, and give a part its own page when it
-needs one.
+- **Same topic, same page name** in both folders, so a reader of one finds the
+  other. A spec no guide page covers, such as a data model, names its own topic.
+- A topic becomes a folder in either one on its own:
+  `docs/architecture/export/`, with `export.md` and a page per part, all spec.
 
-```
-docs/export/
-  export.md            requirements
-  spec.md              spec
-  csv.md               spec of one part
-```
+In both layouts:
 
-A part that outgrows its page gets its own folder by the same rule:
-`export/csv/csv.md`, with its specs beside it.
-
-- **The numbers are hints.** The writer decides when to split; a page that
-  still reads well stays whole.
+- **Make a folder when the topic outgrows a page**: its text passes about 500
+  lines, counted over all its pages in that place, or a reader must scroll past
+  one part to find another. The number is a hint; what still reads well stays
+  whole.
+- A part that outgrows its page becomes a topic in its own folder, by the same
+  rule: `export/csv/csv.md`.
 - **A move changes no ID**, so no test: tags do not depend on a page's path or
   headings.
-- **With a published user guide, the layers keep a folder each**: requirements
-  in `docs/user_guide/`, specs in `docs/architecture/`, one page per topic, each
-  growing into a folder as above. **Why:** the guide already holds the
-  requirements, so a topic folder would hold only a spec.
 - **Docs for contributors** live in `docs/contributor/`.
 
 ## Statements and tags
