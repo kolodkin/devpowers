@@ -5,9 +5,10 @@ description: Use when a change alters behavior, before writing its doc, test or 
 
 # V-model
 
-Every behavior has a statement in a doc of record, and a test that names the
-statement's ID (at implementation, a test beside the module). A change walks down the
-docs, writing a failing test at each layer, then up the tests. When a plan
+Every behavior has a statement in a doc of record, proved by a test that names
+the statement's ID (at implementation, a test beside the module) or by the tests
+of the statements below it (see "Which statements get a test"). A change walks
+down the docs, writing the failing tests, then up the tests. When a plan
 splits the work into tasks, each task follows this skill.
 
 ```
@@ -20,8 +21,8 @@ splits the work into tasks, each task follows this skill.
                                     code
 ```
 
-Each dotted line is one pairing: an ID above implementation, the file name at
-implementation.
+Each dotted line is one pairing: by ID above implementation, by file name at
+implementation. A statement with others below it may be proved through them.
 
 ## Project skill
 
@@ -30,7 +31,7 @@ convention `.claude/skills/vmodel/SKILL.md`, which names this one
 (`devpowers:vmodel`) and holds only what is particular to the project:
 
 - the layer table: each layer's doc of record and "Proved in" location;
-- the docs root that ID prefixes start from;
+- the docs root, and its layout where it differs from "Docs layout";
 - which layers share tests, if any;
 - entry-layer examples for step 1;
 - the commands for step 4, and the checker if there is one;
@@ -53,77 +54,173 @@ A project may merge or drop a layer; its table says so. Docs for
 contributors (testing, debugging, release) sit outside the V: no IDs, no
 tests.
 
-## Recommended docs layout
+## Docs layout
 
-The recommended layout, with `docs/` as the docs root. A project skill may
-change it.
+**It grows on demand.** A topic starts as one page and splits only when it
+must. **Why:** the simplest layout that still reads well is the one people keep
+up to date; folders made ahead of need stay half empty.
+
+The layers stay as in the table above. In the docs a topic has two parts: its
+requirements, and its spec, which holds both architecture (the rule) and design
+(the mechanism). One question picks the layout: **is there a published user
+guide?** `docs/` is the docs root in both.
+
+**No guide: a topic's two parts sit together.** **Why:** a reader comes for a
+topic and wants its requirement, rule and mechanism in one place.
+
+1. One page, requirements above the `## Spec` heading and spec under it:
+
+   ```md
+   # Export
+
+   You can download the current result as CSV. <!-- req: export, csv -->
+
+   ## Spec
+
+   Rows are streamed, never held whole. <!-- req: export, csv, streaming -->
+   ```
+
+2. A folder. The page named after it is the topic's requirements; every other
+   page in it is spec. Start with one `spec.md`, and give a part its own page
+   when it needs one:
+
+   ```
+   docs/export/
+     export.md            requirements
+     spec.md              spec
+     csv.md               spec of one part
+   ```
+
+**A guide: a folder for each part.** **Why:** the guide already holds the
+requirements, so a topic folder would hold only a spec.
 
 ```
-docs/
-  requirements/    Requirements: published; what a user calls, runs, sees, configures
-  architecture/    Architecture: topology, deployment, data model, wire contracts, security
-  designs/         Design: how components work together inside the system
-  contributor/     outside the V: testing, debugging, technical debt, release
-<module>           Implementation: its docstring or leading comment
+docs/user_guide/export.md        requirements, published
+docs/specs/export.md             spec
 ```
 
-## Markers
+- **Same topic, same page name** in both folders, so a reader of one finds the
+  other. A spec no guide page covers, such as a data model, names its own topic.
+- A topic becomes a folder in either one on its own:
+  `docs/specs/export/`, with `export.md` and a page per part, all spec.
 
-An ID is the page's path under the docs root without `.md`, then a kebab-case
-slug. The doc defines it on the line above the statement, writing only the
-slug, since the page gives the prefix:
+In both layouts:
+
+- **Make a folder when the topic outgrows a page**: its text passes about 500
+  lines, counted over all its pages in that place, or a reader must scroll past
+  one part to find another. The number is a hint; what still reads well stays
+  whole.
+- **Folders nest**, to any depth: a part that outgrows its page becomes a
+  topic in its own subfolder, `export/csv/csv.md`.
+- **A move changes no ID**, so no test: tags do not depend on a page's path or
+  headings.
+- **Docs for contributors** live in `docs/contributor/`.
+
+## Statements and tags
+
+A statement above implementation is a sentence, bullet or table row in its doc
+of record. A hidden marker in it gives its tags.
 
 ```md
-<!-- in <docs root>/requirements/export.md: requirements/export/csv-download -->
-<!-- req: csv-download -->
-A user can download the current result as CSV.
+- You can download the current result as CSV. <!-- req: export, csv -->
 ```
 
-A test names the full ID in a comment directly above the test or group, in
-the language's comment syntax; several IDs are comma-separated:
+The rendered page shows only the sentence; the marker shows in the source, in a
+diff and in `vmodel-view`, which lists the statement by its sentence.
+
+- **Each statement is a promise, not a topic**: one claim a test can pass or
+  fail. "Hooks run on a schedule" names a topic; "A saved hook runs within 5
+  seconds of its interval" is a promise. A marker on a heading, or on a
+  paragraph of several behaviors, marks a topic: split it, one marker per claim.
+- **The writer places the marker**, anywhere in the bullet, paragraph or
+  table row it marks, or on a line of its own directly above. At the very
+  start of a line of text, Markdown stops formatting that line.
+- **The tags are the ID**: at least two, lowercase, from general to specific,
+  and unique across the docs. Never reword tags a test names.
+- **Add a short description only when the sentence does not work as a row of
+  `vmodel-view`**: a table row, a long statement, or two markers in one
+  paragraph. A few words after the tags, since a label can drift from its
+  sentence: `<!-- req: hooks, limits, cpu: 10 s of CPU -->`.
+- **A lower statement keeps its parent's tags and adds its own**, so the tags
+  are the only link between layers:
+
+  ```
+  Requirements   export, csv: download the result as CSV
+  Architecture   export, csv, streaming: rows are streamed
+  Design         export, csv, streaming, batch: read 1,000 rows at a time
+  ```
+
+- **A statement may start at any layer.** With no parent, it stands on its
+  own there; do not invent a requirement for it.
+- **The layer is never part of the tags.**
+- **The statement reads whole without its marker**, as a full sentence.
+- **Prose without a marker explains**: context, the why, an example. Guideline:
+  if a test could prove a sentence, consider giving it a marker, or it never
+  shows up as unproved. The writer decides; unmarked prose is never an error.
+
+A test names the statement in a comment directly above the test or group, in
+the language's comment syntax: `req:` and the tags exactly as the doc writes
+them, one statement a line:
 
 ```py
-# req: requirements/export/csv-download
+# req: export, csv
 def test_csv_download():
 ```
 
-Never reword a slug a test names. A marker outside the layer's "Proved in"
-location is support, not proof.
+The statement comes from the doc, not from the test: write it first. A `req:` line
+outside the layer's "Proved in" location is support, not proof.
+
+## Which statements get a test
+
+A parent is a statement whose tags start those of others; the last of a branch
+has none below it.
+
+- **The last of a branch must have a test**, at whatever layer it sits. A
+  requirement that nothing spells out further needs its own acceptance test.
+- **Test a parent only when the whole is more than its parts**, a judgment:
+  every part could pass and the whole still fail, such as parts wired together
+  wrongly. One journey is enough. Skip it when it would repeat the tests below:
+  "a script is limited" is just its CPU, memory and time limits.
+- **A parent is proved when everything below it is.** If it promises more than
+  the statements below add up to, state the missing part; do not rely on the
+  parent.
+- **A test names a parent's ID only when it proves the parent directly.**
+
+A project's checker may ask for more, such as a test for every ID; then follow
+the checker.
 
 ## Tests on two layers
 
 A test has one layer, unless the project skill names a pair of layers that
 share tests. A shared test lives in the higher layer's location and names
 both IDs. When such a test already walks the lower statement, add that
-statement's ID to its marker; do not write a second test for it.
+statement's tags on a `req:` line of their own; do not write a second test for it.
 
-Two layers is the limit: a test naming IDs from three layers is doing too
-much — split it.
-
-A unit test names no ID.
+Split a test that names IDs from three layers. A unit test names no ID.
 
 ## Steps
 
 1. **Name the entry layer: the highest one the change touches.** Anything a
    user calls, runs, sees or configures (a command, a screen, an error, a
-   default, a public API signature): requirements. Topology, a data model, a wire
-   contract, the security model: architecture. How internal components
+   default, a public API signature): requirements. Topology, a data model, a
+   wire contract, the security model: architecture. How internal components
    work together: design. Logic inside one module: implementation.
 2. **Go down, one layer at a time, from the entry to implementation.** At
    each layer above implementation:
    - write or edit the statement in its doc of record;
    - if it settles a non-trivial choice (one solution or technology over
      another), add or update its why (see "Where a decision goes");
-   - give it an ID, or keep its existing one. How fine an ID is, is a
-     judgment: give one per behavior a reader would call a separate promise.
-     Test an edge case of one behavior under the same ID, or at a lower
-     layer;
-   - write a test that names the ID and fails now. A changed number or
-     default is a changed statement: its test asserts the new value. The
-     failing test may be an existing one whose assertion changes.
+   - give it tags, starting with its parent's if it has one, or keep its
+     existing ones. Test an edge case of one behavior under the same ID, or at
+     a lower layer;
+   - if the statement is the last of its branch, or a parent worth its own test
+     (see "Which statements get a test"), write a test that names the ID and
+     fails now. A changed number or default is a changed statement: its test
+     asserts the new value. The failing test may be an existing one whose
+     assertion changes.
 
    At implementation: edit the module's docstring or leading comment and the
-   test beside the module; no ID, no marker.
+   test beside the module; no ID, no `req:` line.
 
    For a layer the change does not alter, write one line: `Skipping <layer>:
    <why>.`
@@ -146,9 +243,9 @@ A unit test names no ID.
 
 ## Tagging grows with changes
 
-The statement a change edits gets its ID in that change, and so does the test
-that proves it. A new page or test file gets its ID in the change that adds
-it. A project with a checker may go further and fail any untagged page or
+The statement a change edits gets its tags in that change, and any test that
+proves it directly names them. A new page or test file is tagged in the change
+that adds it. A project with a checker may go further and fail any untagged page or
 test file; its skill says so.
 
 ## Not covered
@@ -159,18 +256,25 @@ skips the steps above; the doc and test rules still apply.
 ## Reviewing a change
 
 Audit the docs and tests the diff touches; do not walk the steps again.
-Check three things:
+Check four things:
 
 1. **Layers.** Each statement sits at the layer whose doc of record fits it
    (see "Layers"), and each test sits in its layer's "Proved in" location.
 2. **Dedup.** One fact, one layer: no statement repeated across or within
    layers, and no two tests proving the same ID the same way.
-3. **Links, both ways.** Every statement above implementation has an ID and
-   a test that names it; every ID a test names exists in a doc.
+3. **Links, both ways.** Every statement above implementation has tags, and
+   every last one of a branch a test that names it; every ID a test names
+   exists in a doc. A parent with no test of its own is not a finding, unless
+   its parts could pass while the whole fails.
+4. **Promises.** Each marker marks one claim a test can pass or fail, not a
+   topic: no marker on a heading or on a paragraph of several behaviors.
+
+Also suggest, never require, a marker for plain prose in the diff that a
+test could prove (see "Statements and tags").
 
 Fix what fails: move a statement or test to its layer, cut the repeat and
-link up to the kept one, add the missing ID or test, or fix the dangling
-marker.
+keep the higher one, add the missing ID or test, fix the `req:` line that names
+nothing, or split a topic into one marker per claim.
 
 ## Where a decision goes
 
@@ -182,14 +286,14 @@ several pages sits on the page that states its rule; the others link to it.
 
 ## Writing a doc
 
-A page holds one layer's content, in the present tense, describing current
-behavior: no history, no proposals. Copy the shape of the nearest page, and
-end with the `shortify` checklist on the pages you touched.
+A page describes current behavior, in the present tense: no history, no
+proposals. Copy the shape of the nearest page, and end with the `shortify`
+checklist on the pages you touched.
 
 **IMPORTANT: one fact, one layer.** State a fact once, at the highest layer
-it belongs to: what a user can observe goes in Requirements. Lower layers link up to
-it and add only their own detail: the rule in Architecture, the mechanism in
-Design. A sentence repeated across layers is a bug.
+it belongs to: what a user can observe goes in Requirements. Lower layers
+carry its tags and add only their own detail: the rule in Architecture, the
+mechanism in Design. A sentence repeated across layers is a bug.
 
 ## Writing a test
 

@@ -8,7 +8,7 @@ description: Use when the user wants to review the docs and tests of a branch or
 GitHub's Files changed view can't show only the docs, or only what belongs to
 one requirement, so `vmodel_diff.py` fills `template.html` (both beside this
 file) from `git diff BASE...HEAD`, keeping `.md` files, test files (by path:
-`tests/`, `e2e/`, `test_*`, `*.test.*`, `*.spec.*`) and any file with a
+`tests/`, `__tests__/`, `e2e/`, `test_*`, `*.test.*`, `*.spec.*`) and any file with a
 `req:` marker (`devpowers:vmodel`). Other source code is left out. Same
 branch, base and arguments, same bytes.
 
@@ -39,7 +39,7 @@ branch, base and arguments, same bytes.
 
    `--base` defaults to `origin/main`; pass `--base origin/BRANCH` for
    another default branch, and `--docs-root DIR` when the docs root is not
-   `docs` (a requirement ID is the page's path under it).
+   `docs` (only pages under it state requirements).
 
 3. Publish it with the claude-artifacts `publish_files` tool, the file
    `.vmodel-diff/index.html` served as `index.html`:
@@ -51,7 +51,8 @@ branch, base and arguments, same bytes.
      `base_version`, so the link stays the same (the declaration carries
      over).
 
-4. Reply with the link and one line: file count and +/− lines.
+4. Reply with the link and one line: file count and +/− lines. Pass on any
+   warning the script prints, such as a malformed `req:` marker.
 
 ## A comment sent to Claude
 
@@ -75,8 +76,8 @@ the publishing session wakes with the artifact and the thread.
   - **Req diff**: files that name a requirement. A second dropdown picks one
     requirement seen in the diff, or all: it narrows the page to the files
     naming that requirement anywhere and highlights it. In a doc the highlight runs
-    from the `req:` marker to the next marker or heading; in a test it is the
-    marker line only.
+    over the bullet, paragraph or table row its marker sits in
+    (`<!-- req: tag 1, tag 2 -->`); in a test it is the marker line only.
   - **Non-req diff**: docs and tests that name no requirement.
 - A marker outside the diff's context lines is not highlighted or listed in
   the dropdown (its file still shows under **All**), and a deleted
@@ -84,8 +85,8 @@ the publishing session wakes with the artifact and the thread.
 - A sticky header sets the diff text size and **Wrap lines** (off: long
   lines scroll sideways), kept in the viewer's browser across PRs. Each
   file's name sticks under it while that file's diff scrolls past.
-- File list (`docs/requirements`, `user_guide`, `architecture`, `designs`,
-  then the rest), then one section per file with old and new line numbers.
+- File list (the docs by topic, a topic's requirements before its spec, then
+  the rest), then one section per file with old and new line numbers.
 - **Viewed** (at the top and bottom of each file) collapses it, ticks it in the list and keeps it at the top of the page.
   Ticks live in the viewer's browser (`localStorage`, one key per PR, or per branch with no PR). A tick
   is tied to that file's diff, so a new commit clears only the files it

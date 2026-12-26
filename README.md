@@ -33,7 +33,7 @@ The GitHub skills need an authenticated `gh` CLI (`gh auth login`, or `GH_TOKEN`
 - **shortify** — Review and shorten markdown docs in subdirectories, plus code comments and docstrings (manual/session opt-in) — cut wordiness, redundancy, and code duplication.
 - **session-review** — Full review pass over the current branch: runs `code-review`, `simplify`, `ponytail:ponytail-review`, `vmodel`, `shortify` and `vmodel-diff` in order, none skipped, applying fixes between steps.
   - Plugins: `ponytail` (for `ponytail-review`; skipped if absent)
-- **vmodel** — The generic V-model method: every behavior has a statement in a doc of record and a test naming its `req:` ID; a change walks down the docs writing a failing test per layer, then up the tests. A project extends it with its own `vmodel` skill naming its layers, paths and commands.
+- **vmodel** — The generic V-model method: every behavior is a statement in a doc of record with a hidden tag marker (`<!-- req: export, csv -->`), proved by a test naming its tags (`req: export, csv`) or by the tests of the statements below it; a change walks down the docs writing the failing tests, then up the tests. A project extends it with its own `vmodel` skill naming its layers, paths and commands.
 - **ascii-sketch** — Draw a plain-ASCII sketch of a screen, panel, modal or architecture/network diagram for a doc page, design note or chat answer: boxes from `+ - |`, a bullet per control, no box-drawing characters so it renders the same in any font.
 - **mermaid-sketch** — Write a Mermaid sequence, flow or state diagram for a doc page, design note or chat answer, render it in headless Chromium to validate the syntax, and show the rendered PNG.
   - CLI: `node`, plus `playwright` with Chromium
@@ -43,6 +43,9 @@ The GitHub skills need an authenticated `gh` CLI (`gh auth login`, or `GH_TOKEN`
 - **vmodel-diff** — Build one HTML page of a branch's doc and test changes with three views (every `.md` file; files naming a `req:` requirement, with one requirement highlighted; docs and tests naming none), with a file list, per-file Viewed checkboxes and per-line comments, and publish it as a claude.ai artifact; a comment sent to Claude from the page gets the doc edited and the page republished.
   - MCP: `claude-artifacts` (to publish)
   - CLI: `gh` (for the PR lookup)
+  - CLI: `git`, `python3`
+- **vmodel-view** — List every tagged statement in the repo as a tree, each with its doc line and the names of its tests, marking what is covered and what is not: `--html` for a claude.ai artifact linked to GitHub, or `--md` for a local `vmodel.md` linked to the working files.
+  - MCP: `claude-artifacts` (to publish the HTML)
   - CLI: `git`, `python3`
 - **demo-recorder** — Record a short demo video (MP4, optional GIF) of anything that runs in a browser or a terminal from a YAML scenario: Playwright drives and records headless Chromium, terminal scenes play in a mock xterm.js window in the same tab, with captions, a visible cursor, title cards, generated background music and an optional voice-over (local Kokoro text-to-speech). Can mix an app with a terminal or AI agent without reloading the page. Reuses the project's Playwright setup and e2e selectors when it has them.
   - CLI: `node` with `playwright` (plus a Chromium it can launch) and `yaml` or `js-yaml` for YAML scenarios; `ffmpeg`; for voice-over `uv` (on macOS also Homebrew)

@@ -17,7 +17,7 @@ Files:
 - `scripts/record_demo.js` — the recorder. Needs `node`, `playwright`, `ffmpeg`, and for a
   YAML scenario `yaml` or `js-yaml` (a `.json` scenario needs neither). Run it from the
   project root: it takes the modules the project has installed.
-- `scripts/make_music.js` — the generated pad behind `--music auto`.
+- `scripts/make_music.js` — the generated music moods behind `--music`.
 - `scripts/kokoro_tts.sh`, `kokoro_tts.py`, `kokoro_setup.sh` — the voice behind `say:` (see Voice-over).
 - `assets/xterm.js`, `assets/xterm.css` — xterm.js 5.5, inlined so no network is needed.
 - `examples/live-share/` — `app.js` (a note app whose state lives in the tab) and
@@ -81,14 +81,15 @@ Files:
 ## Commands
 
 ```bash
-node scripts/record_demo.js scenario.yaml -o out/demo.mp4                 # generated music
+node scripts/record_demo.js scenario.yaml -o out/demo.mp4                 # generated music, calm
+node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --music lofi   # calm|bright|ambient|lofi|bounce|steps
 node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --music track.mp3 --volume 0.3
 node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --no-music --gif --speed 1.3
 ```
 
 `--voice am_michael` picks the narrator for `say:` lines. `--speed` > 1 shortens waits and typing; `--gif` also writes a 960-px GIF.
 A supplied music track is looped and trimmed to the video length.
-Generated music: `node scripts/make_music.js -d 45 --mood calm|bright --bpm 92 -o m.wav`.
+Generated music: `node scripts/make_music.js -d 45 --mood lofi -o m.wav` (same moods; `--bpm` overrides the tempo).
 
 ## Scenario format
 
@@ -159,14 +160,15 @@ quote them in commands.
 ## Voice-over
 
 `say: text` speaks a line from that moment, with Kokoro, on this machine: as a step in any
-scene, as `say:` on a title scene, or top-level `say:` / `outro_say:` for the opening and outro cards.
+scene, as `say:` on a title scene, or top-level `say:` / `outro_say:` for the opening and outro cards. <!-- req: demo, voice, say: a line is spoken from its say -->
 
 - Lines never overlap: the next `say`, a title card's end and the video's end wait for the
-  line in progress. Other steps carry on meanwhile.
-- First use runs `scripts/kokoro_setup.sh` (about a minute, downloads the model). Needs `uv`,
-  on macOS also Homebrew; the env lives in `~/.kokoro-tts`.
+  line in progress. Other steps carry on meanwhile. <!-- req: demo, voice, no overlap -->
+- First use runs `scripts/kokoro_setup.sh` (about a minute, downloads the model); the env lives
+  in `~/.kokoro-tts`. Needs `uv`, on macOS also Homebrew. <!-- req: demo, voice, setup: first use sets up Kokoro -->
 - Voices: `af_heart` (default), `am_michael` (US male), `bm_george` (UK male), from `--voice`
-  or a top-level `voice:`. Music plays at 0.12 under a voice unless `--volume` is given.
+  or a top-level `voice:`. <!-- req: demo, voice, narrator -->
+- Music plays at 0.12 under a voice unless `--volume` is given. <!-- req: demo, voice, music volume -->
 - A line printed as `TOO LONG`: cut words or add a `wait` after it.
 - Write for the ear: spell out what would be misread ("M P 4", "dev powers").
 - One line alone: `scripts/kokoro_tts.sh am_michael sample.wav "Hello there"`.
