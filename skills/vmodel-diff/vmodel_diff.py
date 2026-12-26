@@ -65,6 +65,10 @@ def is_doc(path: str, docs_root: str) -> bool:
     return path.endswith(".md") and path.startswith(docs_root + "/")
 
 
+def indent(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
 FENCE = re.compile(r"\s*(`{3,}|~{3,})(.*)")
 # a comment, or inline code within one block; whichever starts first wins, as in Markdown
 CODE = re.compile(r"<!--.*?-->|(?<!`)(`+)(?!`)(?:(?!\n\s*(?:\n|[-*+]\s|\d+[.)]\s|\||#)).)+?(?<!`)\1(?!`)", re.S)
@@ -104,6 +108,8 @@ def statements(path: str, text: str, docs_root: str) -> Iterator[tuple[int, int,
     [(1, 2, 'a, b', None), (1, 2, 'a, c', None)]
     >>> at("- A.\n<!-- req: a, b -->\n- B.\n- C\n  <!-- req: a, c -->\n- D.")
     [(3, 3, 'a, b', None), (4, 5, 'a, c', None)]
+    >>> at("- A.\n  <!-- req: a, b -->\n  - Sub.\n- C.")
+    [(3, 3, 'a, b', None)]
     >>> at("Write `x <!-- req: a, b -->` after `it`. <!-- req: a, c -->")
     [(1, 1, 'a, c', None)]
     """
@@ -124,11 +130,11 @@ def statements(path: str, text: str, docs_root: str) -> Iterator[tuple[int, int,
             continue  # `malformed` reports it
         first = clean.count("\n", 0, marker.start()) + 1
         last = clean.count("\n", 0, marker.end()) + 1
-        if lines[first - 1].startswith("<!--") and not "".join(bare[first - 1 : last]).strip():
+        if not "".join(bare[first - 1 : last]).strip():  # alone on its line: with the bullet or row below, if that is as deep
             below = last
-            while below < len(lines) and lines[below].startswith("<!--") and not bare[below].strip():
+            while below < len(lines) and lines[below].strip() and not bare[below].strip():
                 below += 1
-            if below < len(lines) and (BULLET.match(lines[below]) or lines[below].lstrip().startswith("|")):
+            if below < len(lines) and indent(lines[below]) == indent(lines[first - 1]) and (BULLET.match(lines[below]) or lines[below].lstrip().startswith("|")):
                 first = last = below + 1
         if not lines[first - 1].lstrip().startswith("|"):  # a table row is one line
             while first > 1 and more(first - 1) and words(first - 2):

@@ -28,12 +28,10 @@ The user's own choice of format wins over the table.
    there.
 
    ```bash
-   uv run --no-project --with networkx python vmodel_view.py --html --repo-url https://github.com/OWNER/REPO
-   uv run --no-project --with networkx python vmodel_view.py --md
+   python3 vmodel_view.py --html --repo-url https://github.com/OWNER/REPO
+   python3 vmodel_view.py --md
    ```
 
-   - No `uv`: `python3 vmodel_view.py ...`, same arguments, with `networkx`
-     installed.
    - Pass `--docs-root DIR` when the docs root is not `docs`.
    - To show parametrized cases, first have each test framework the repo uses
      list its tests, on the files the page reads, with the project's own

@@ -2,8 +2,8 @@
 
 See SKILL.md beside this file — "How the page behaves".
 
-    uv run --no-project --with networkx python vmodel_view.py --html --repo-url https://github.com/OWNER/REPO
-    uv run --no-project --with networkx python vmodel_view.py --md
+    python3 vmodel_view.py --html --repo-url https://github.com/OWNER/REPO
+    python3 vmodel_view.py --md
 
 The HTML fills `template.html` via `string.Template`; the docs and markers are parsed by the vmodel-diff skill.
 """
@@ -24,8 +24,7 @@ from typing import Iterator, NamedTuple
 from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vmodel-diff"))
-import networkx as nx  # noqa: E402
-from vmodel_diff import BULLET, MARKER, TEST_PATH, git, named_id, place, prose, statement_id, statements, warn_malformed  # noqa: E402
+from vmodel_diff import BULLET, MARKER, TEST_PATH, git, indent, named_id, place, prose, statement_id, statements, warn_malformed  # noqa: E402
 
 TEMPLATE = Path(__file__).with_name("template.html")
 
@@ -40,17 +39,11 @@ TEST = re.compile(r"\s*(?:(?:async )?def test_(?P<py>\w+)|(?:(?:Deno\.test|test|
 # a call such as `test.each([` whose name comes on the line that closes it, `])("name", ...)`
 OPEN = re.compile(r"\s*(?:(?P<group>(?:test\.)?describe)|test|it)\b(?!\.(?:step|use))[\w.]*[(`<]")
 CLOSE = re.compile(r"\s*[\])}`]+" + QUOTED)
-
-
 NAMED = re.compile(r"\.(py|[cm]?[jt]sx?)$")  # the languages TEST reads
 
 
 def is_code(path: str) -> bool:
     return bool(TEST_PATH.search(path) and NAMED.search(path))
-
-
-def indent(line: str) -> int:
-    return len(line) - len(line.lstrip())
 
 
 def test_name(text: str) -> str | None:
@@ -106,29 +99,32 @@ def tests_in(lines: list[str]) -> Iterator[tuple[int, str]]:
             yield n, (f"{groups[-1][1]}: " if groups and groups[-1][1] else "") + name
 
 
-def named_tests(lines: list[str], mark: int) -> list[tuple[int, str]]:
+def named_tests(lines: list[str], mark: int, tests: list[tuple[int, str]]) -> list[tuple[int, str]]:
     r"""(line, name) of the tests a marker on line `mark` speaks for: one test, or all in the group, loop or file below it.
 
-    >>> named_tests(["# req: r, a", "@parametrize(", "    'q', [1],", ")", "def test_it_works(q): ...", "def test_b(): ..."], 1)
+    `tests` is the whole file's, from `tests_in`:
+
+    >>> named = lambda lines, mark: named_tests(lines, mark, list(tests_in(lines)))
+    >>> named(["# req: r, a", "@parametrize(", "    'q', [1],", ")", "def test_it_works(q): ...", "def test_b(): ..."], 1)
     [(5, 'it works')]
-    >>> named_tests(["// req: r, a", "describe('a run', () => {", "  test(", "    'wins', f)", "  it('ends', f)", "})", "test('b', f)"], 1)
+    >>> named(["// req: r, a", "describe('a run', () => {", "  test(", "    'wins', f)", "  it('ends', f)", "})", "test('b', f)"], 1)
     [(3, 'a run: wins'), (5, 'a run: ends')]
-    >>> named_tests(["// req: r, a", "for (const c of C) {", "  test(`it's ${c}`, f)", "}", "test('b', f)"], 1)
+    >>> named(["// req: r, a", "for (const c of C) {", "  test(`it's ${c}`, f)", "}", "test('b', f)"], 1)
     [(3, "it's ${c}")]
-    >>> named_tests(["# req: r, a", "import x", "def test_a(): ...", "def test_b(): ...", "# req: r, a, y", "def test_c(): ..."], 1)
+    >>> named(["# req: r, a", "import x", "def test_a(): ...", "def test_b(): ...", "# req: r, a, y", "def test_c(): ..."], 1)
     [(3, 'a'), (4, 'b')]
-    >>> named_tests(["// req: r, a", 'Deno.test("saves a token", async () => {', "});", 'Deno.test.ignore("b", f);'], 1)
+    >>> named(["// req: r, a", 'Deno.test("saves a token", async () => {', "});", 'Deno.test.ignore("b", f);'], 1)
     [(2, 'saves a token')]
-    >>> named_tests(["// req: r, a", "const { test } = require('t')", "test('a', f)", "test('b', f)"], 1)
+    >>> named(["// req: r, a", "const { test } = require('t')", "test('a', f)", "test('b', f)"], 1)
     [(3, 'a'), (4, 'b')]
-    >>> named_tests(["# req: r, a", "class TestX:", "    def test_a():", '        x = ""' + '"', "text", '""' + '"', "    def test_b(): ..."], 1)
+    >>> named(["# req: r, a", "class TestX:", "    def test_a():", '        x = ""' + '"', "text", '""' + '"', "    def test_b(): ..."], 1)
     [(3, 'a'), (7, 'b')]
 
     A test whose name the script cannot read is not mistaken for the next one:
 
-    >>> named_tests(["// req: r, a", "test(TITLE, f)", "", "test('b', f)"], 1)
+    >>> named(["// req: r, a", "test(TITLE, f)", "", "test('b', f)"], 1)
     []
-    >>> named_tests(["// req: r, a", "func TestOther(t *testing.T) {}"], 1)
+    >>> named(["// req: r, a", "func TestOther(t *testing.T) {}"], 1)
     []
     """
     # shortcut: knows pytest, Deno.test and Jest/Vitest/Playwright names, others show the line number; add a pattern when a repo needs it
@@ -145,7 +141,7 @@ def named_tests(lines: list[str], mark: int) -> list[tuple[int, str]]:
             end = n - 1
             break
         begun |= opens
-    return [(n, name) for n, name in tests_in(lines) if start < n <= start + end]
+    return [(n, name) for n, name in tests if start < n <= start + end]
 
 
 class Statement(NamedTuple):
@@ -195,11 +191,12 @@ def spans(path: str, text: str) -> list[tuple[str, Span]]:
     if path.endswith(".md"):
         return []
     lines = text.splitlines()
+    named = list(tests_in(lines))
     out: list[tuple[str, Span]] = []
     for n, line in enumerate(lines, 1):
         if not (i := named_id(line)):
             continue
-        tests = named_tests(lines, n)
+        tests = named_tests(lines, n, named)
         # one test: from its marker to its name; several: each on its own line
         found = [(n, tests[0][0], tests[0][1])] if len(tests) == 1 else [(t, t, name) for t, name in tests] or [(n, n, f"L{n}")]
         out += [(i, (path, *f)) for f in found]
@@ -285,15 +282,12 @@ class View:
         self.proved = {i for i, ss in self.tests.items() if any(TEST_PATH.search(s[0]) for s in ss)}
         self.orphans = sorted(self.tests.keys() - self.stated.keys())  # named by a test, stated by no doc
 
-        # each statement under the longest one whose tags start its own
-        self.graph = nx.DiGraph()
-        self.graph.add_nodes_from(self.stated)
-        for i in self.stated:
-            above = i.rpartition("/")[0]
-            while above and above not in self.stated:
-                above = above.rpartition("/")[0]
-            if above:
-                self.graph.add_edge(above, i)
+        # a statement is above every one whose tags start with its own
+        self.above = {i: [up for n, c in enumerate(i) if c == "/" and (up := i[:n]) in self.stated] for i in self.stated}
+        self.below: dict[str, list[str]] = {i: [] for i in self.stated}
+        for i, ups in self.above.items():
+            for up in ups:
+                self.below[up].append(i)
         self.uncovered = {i: why for i in self.stated if (why := self.missing(i))}
         self.counts = {
             "statements": len(self.stated), "tests": len({(s[0], s[2]) for ss in self.tests.values() for s in ss if TEST_PATH.search(s[0])}),
@@ -302,10 +296,10 @@ class View:
 
     def missing(self, i: str) -> str:
         """Why a statement is uncovered, empty when it is covered: a last one by a test, any other by those below it."""
-        below = sorted(j for j in nx.descendants(self.graph, i) - self.proved if not self.graph.out_degree(j))
+        below = sorted(j for j in self.below[i] if j not in self.proved and not self.below[j])
         if below:
             return "below it, " + "; ".join(", ".join(self.stated[j].tags[len(self.stated[i].tags):]) for j in below)
-        return "" if i in self.proved or self.graph.out_degree(i) else "no test names it"
+        return "" if i in self.proved or self.below[i] else "no test names it"
 
     def coverage(self) -> str:
         return (
@@ -327,7 +321,7 @@ class View:
         """
         out = []
         for i in sorted(self.stated, key=lambda i: i.split("/")):
-            depth = len(nx.ancestors(self.graph, i))
+            depth = len(self.above[i])
             out.append((depth, i, self.stated[i], not depth and self.stated[i].layer != "requirements"))
         return out
 
