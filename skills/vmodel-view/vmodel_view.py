@@ -399,12 +399,14 @@ def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
 
 
 def inline(text: str) -> str:
-    """A statement's text as HTML, with its code and bold.
+    """A statement's text as HTML, with its code, bold and italics.
 
-    >>> inline("**Save** keeps `<a>`")
-    '<b>Save</b> keeps <samp>&lt;a&gt;</samp>'
+    >>> inline("**Save** keeps `<a>`, *Approve* `/a/*` or `*.b`, 2 * 3 * 4")
+    '<b>Save</b> keeps <samp>&lt;a&gt;</samp>, <i>Approve</i> <samp>/a/*</samp> or <samp>*.b</samp>, 2 * 3 * 4'
     """
-    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", re.sub(r"`([^`]+)`", r"<samp>\1</samp>", html.escape(text)))
+    text = re.sub(r"`([^`]+)`", r"<samp>\1</samp>", html.escape(text))
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+    return re.sub(r"(?<![\w*])\*([^\s*<](?:[^*<]*[^\s*<])?)\*(?![\w*])", r"<i>\1</i>", text)  # no `<`: never across a code's end
 
 
 def md_text(text: str) -> str:
