@@ -93,7 +93,7 @@ the publishing session wakes with the artifact and the thread.
   - **MD diff**: every `.md` file.
   - **Non-req diff**: docs and tests that name no requirement.
 - A deleted file counts as naming no requirement.
-- A sticky header sets the diff text size and **Wrap lines** (off: long
+- A sticky header sets the text size, of the diffs and the tree, and **Wrap lines** (off: long
   lines scroll sideways), kept in the viewer's browser across PRs. Each
   file's name sticks under it while that file's diff scrolls past.
 - MD and Non-req diff open with a file list (the docs by topic, a topic's

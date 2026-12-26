@@ -66,6 +66,8 @@ li.done::before{content:"✓";color:var(--grn);font-weight:800;margin-right:8px}
 .diff tr.sel td{background-image:linear-gradient(var(--selbg),var(--selbg))}.diff tr.sel td:first-child{box-shadow:inset 3px 0 var(--selbar)}
 [hidden]{display:none!important}
 $tree_css/* Req diff: the tree of statements in place of the file list; the other views: no tree, and none of its filters */
+/* the text size scales the tree with the diff: its sizes are in px, 13 px is as designed */
+.tree{zoom:var(--fz,1)}
 body:not(.req) :is(.tree,#part,.filters>div,.filters>label),body.req #files{display:none}
 .diff tr.hl td:last-child{box-shadow:inset 4px 0 var(--selbar);background-image:linear-gradient(var(--selbg),var(--selbg))}
 .prog button{font:inherit;color:var(--ink);padding:4px 14px;margin-left:12px;cursor:pointer;min-height:32px}
@@ -105,7 +107,7 @@ const bar=document.querySelector('.bar');new ResizeObserver(()=>document.documen
 // Display settings: one key for every PR's page.
 const fs=document.getElementById('fs'),wrap=document.getElementById('wrap'),DK='vmodel-diff:display';
 try{const d=JSON.parse(localStorage.getItem(DK)||'{}');if(d.fs)fs.value=d.fs;if(!fs.value)fs.value='13';if(d.wrap===false)wrap.checked=false}catch(e){}
-function disp(){document.body.style.setProperty('--fs',fs.value+'px');document.body.classList.toggle('nowrap',!wrap.checked);
+function disp(){document.body.style.setProperty('--fs',fs.value+'px');document.body.style.setProperty('--fz',fs.value/13);document.body.classList.toggle('nowrap',!wrap.checked);
   try{localStorage.setItem(DK,JSON.stringify({fs:fs.value,wrap:wrap.checked}))}catch(e){}}
 fs.onchange=wrap.onchange=disp;disp();
 // The view filters whole files. Req diff shows the files of the statements left in the tree, their docs, tests or both, and highlights those statements.
