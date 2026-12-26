@@ -48,7 +48,7 @@ The GitHub skills need an authenticated `gh` CLI (`gh auth login`, or `GH_TOKEN`
   - MCP: `claude-artifacts` (to publish the HTML)
   - CLI: `git`, `python3`
 - **demo-recorder** — Record a short demo video (MP4, optional GIF) of anything that runs in a browser or a terminal from a YAML scenario: Playwright drives and records headless Chromium, terminal scenes play in a mock xterm.js window in the same tab, with captions, a visible cursor, title cards, generated background music and an optional voice-over (local Kokoro text-to-speech). Can mix an app with a terminal or AI agent without reloading the page. Reuses the project's Playwright setup and e2e selectors when it has them.
-  - CLI: `node` with `playwright` (plus a Chromium it can launch) and `yaml` or `js-yaml` for YAML scenarios; `ffmpeg`; for voice-over `uv` (on macOS also Homebrew)
+  - CLI: `node` with `playwright` (plus a Chromium it can launch) and `yaml` or `js-yaml` for YAML scenarios; `ffmpeg` 4.4+; for voice-over `uv` (on macOS also Homebrew)
 - **claudeai-setup** — Scaffold a project's `claudeai/` scripts (`_guard.sh`, `run.sh`, `env.sh`, one `setup_<svc>.sh` per service) and its project-level `claudeai-run` skill, so a Claude Code web (cloud) session can start the backing services CI gets from Docker. Services come from the project's CI or from the user.
   - CLI: `bash`, `curl`
 - **ssh-docker-debug** — Discover and tail logs for Docker containers running on a remote VM over SSH (read-only).
