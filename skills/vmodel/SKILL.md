@@ -80,6 +80,11 @@ of record. A hidden marker in it gives its tags.
 The rendered page shows only the sentence; the marker shows in the source, in a
 diff and in `vmodel-view`, which lists the statement by its sentence.
 
+- **Each statement is a promise, not a topic**: one claim a test can pass or
+  fail. "Hooks run on a schedule" names a topic; "A saved hook runs within 5
+  seconds of its interval" is a promise. A marker on a heading, or on a
+  paragraph that covers several behaviors, marks a topic: split it, one marker
+  per claim.
 - **The writer places the marker**, anywhere in the bullet, paragraph or
   table row it marks, or on a line of its own directly above. At the very
   start of a line of text, Markdown stops formatting that line.
@@ -99,8 +104,8 @@ diff and in `vmodel-view`, which lists the statement by its sentence.
   Design         export, csv, streaming, batch: read 1,000 rows at a time
   ```
 
-- **A statement may start at any layer.** With no parent, it opens its own
-  topic there; do not invent a requirement for it.
+- **A statement may start at any layer.** With no parent, it stands on its
+  own there; do not invent a requirement for it.
 - **The layer is the doc's folder**, never part of the tags.
 - **Tags do not follow the page's headings.** Headings order the prose; moving
   or renaming one changes no ID.
