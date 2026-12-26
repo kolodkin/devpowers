@@ -9,4 +9,4 @@ ENV="${KOKORO_ENV:-$HOME/.kokoro-tts/.kokoro-env}"
 [ -f "$ENV/ready" ] || bash "$HERE/kokoro_setup.sh"
 export VIRTUAL_ENV="$ENV"
 [ "${2##*.}" != json ] || set -- "$1" --script "$2" "$3"
-"$ENV/bin/python" "$HERE/kokoro_tts.py" "$@" 2>&1 | grep -vE 'Warning|warn|dropout|weight_norm|Defaulting'
+exec "$ENV/bin/python" "$HERE/kokoro_tts.py" "$@"

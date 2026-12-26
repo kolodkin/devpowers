@@ -87,7 +87,8 @@ node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --music track.mp3 --vo
 node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --no-music --gif --speed 1.3
 ```
 
-`--voice am_michael` picks the narrator for `say:` lines. `--speed` > 1 shortens waits and typing; `--gif` also writes a 960-px GIF.
+`--speed` > 1 shortens waits and typing; `--gif` also writes a 960-px GIF; `--voice` picks the
+narrator (see Voice-over).
 A supplied music track is looped and trimmed to the video length.
 Generated music: `node scripts/make_music.js -d 45 --mood lofi -o m.wav` (same moods; `--bpm` overrides the tempo).
 
@@ -169,7 +170,7 @@ scene, as `say:` on a title scene, or top-level `say:` / `outro_say:` for the op
 - Voices: `af_heart` (default), `am_michael` (US male), `bm_george` (UK male), from `--voice`
   or a top-level `voice:`. <!-- req: demo, voice, narrator -->
 - Music plays at 0.12 under a voice unless `--volume` is given. <!-- req: demo, voice, music volume -->
-- Lines are generated before recording starts, so a wrong voice name or missing `uv` fails at once.
+- Lines are generated before recording starts, so a wrong voice name or missing `uv` fails at once. <!-- req: demo, voice, up front -->
 - Write for the ear: spell out what would be misread ("M P 4", "dev powers").
 - One line alone: `scripts/kokoro_tts.sh am_michael sample.wav "Hello there"`.
 

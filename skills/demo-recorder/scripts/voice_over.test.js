@@ -21,6 +21,7 @@ function tmp(t) {
 // Called as `python kokoro_tts.py <voice> --lines <json> <dir>`: each line is a 2 s tone of volume $TONE.
 const PYTHON = `#!/usr/bin/env node
 const [, , , voice, , json, dir] = process.argv;
+if (voice === 'wrong') throw new Error('no such voice');
 JSON.parse(require('fs').readFileSync(json)).forEach((_, i) => require('child_process').execFileSync('ffmpeg',
   ['-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=440:d=2,volume=' + process.env.TONE, '-ar', '24000', dir + '/' + i + '.wav']));
 console.log('voice=' + voice);
@@ -33,7 +34,7 @@ async function record(t, scenario, args = [], tone = 0) {
   write(path.join(dir, 's.json'), JSON.stringify(scenario));
   const out = path.join(dir, 'out.mp4');
   const { stdout } = await run('node', [path.join(__dirname, 'record_demo.js'), path.join(dir, 's.json'), '-o', out, ...args],
-    { env: { ...process.env, KOKORO_ENV: path.join(dir, 'env'), TONE: String(tone) } });
+    { env: { ...process.env, TMPDIR: dir, KOKORO_ENV: path.join(dir, 'env'), TONE: String(tone) } });
   const { stderr } = await run('ffmpeg', ['-i', out, '-af', 'volumedetect', '-f', 'null', '-']);
   const probe = await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out]);
   return {
@@ -92,8 +93,13 @@ test('music under a voice plays at 0.12 unless --volume is given', async (t) => 
   assert.match(auto.audio, /44100 Hz, stereo/);
 });
 
-test('a say: without text fails before anything is recorded', async (t) => {
-  await assert.rejects(record(t, terminal({ say: null })), /a say: has no text/);
+// req: demo, voice, up front
+test('a line that cannot be spoken fails before anything is recorded', async (t) => {
+  const failure = (scenario, args) => record(t, scenario, args).then(() => assert.fail('recorded'), (e) => e);
+  const [wrong, empty] = await Promise.all([failure(terminal({ say: 'hi' }), ['--voice', 'wrong']), failure(terminal({ say: null }))]);
+  assert.match(wrong.stderr, /no such voice/);
+  assert.match(empty.stderr, /a say: has no text/);
+  assert.doesNotMatch(wrong.stdout + empty.stdout, /scene 1/);
 });
 
 // req: demo, voice, setup
@@ -101,7 +107,7 @@ test('the first use sets Kokoro up in ~/.kokoro-tts, again if interrupted, then 
   const home = tmp(t);
   const sh = (body) => `#!/usr/bin/env bash\nset -e\n${body}\n`;
   write(path.join(home, 'bin/uname'), sh('echo Linux'));
-  write(path.join(home, 'python'), sh('echo wrote'));
+  write(path.join(home, 'python'), sh(''));
   write(path.join(home, 'bin/uv'), sh(`echo "$1" >> "$HOME/uv.log"
 if [ "$1" = venv ]; then mkdir -p "\${@: -1}/bin"; cp "$HOME/python" "\${@: -1}/bin/python"; exit; fi
 [ -z "$OFFLINE" ]`));

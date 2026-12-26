@@ -332,9 +332,11 @@ function parseArgs(argv) {
 
 // Every `say:` of the scenario, spoken before the browser opens: the recording can then wait out each line's
 // real length, and a wrong voice or a missing tool fails at once. Text -> { file, seconds }.
-function synthesize(sc, voice, work) {
-  const said = [sc.say, sc.outro_say];
-  for (const scene of sc.scenes || []) said.push(scene.say, ...(scene.steps || []).map((st) => st.say));
+function synthesize(scenes, voice, work) {
+  const said = scenes.flatMap((scene) => [scene.say, ...(scene.steps || []).map((st) => st.say)]);
+  if (scenes.some((s) => s.type !== 'title' && s.say !== undefined)) {
+    throw new Error('say: on a browser or terminal scene goes in its steps');
+  }
   const texts = [...new Set(said.filter((t) => t !== undefined).map((t) => String(t ?? '')))];
   if (texts.some((t) => !t.trim())) throw new Error('a say: has no text');
   if (!texts.length) return new Map();
@@ -357,7 +359,10 @@ async function main() {
   const sc = loadScenario(args.scenario);
   const [width, height] = sc.viewport || [1280, 720];
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'demo_'));
-  const voice = synthesize(sc, args.voice ?? sc.voice ?? 'af_heart', work);
+  const scenes = [...(sc.scenes || [])];
+  if (sc.title) scenes.unshift({ type: 'title', title: sc.title, subtitle: sc.subtitle, duration: sc.title_duration, say: sc.say });
+  if (sc.outro) scenes.push({ type: 'title', title: sc.outro, subtitle: sc.outro_subtitle, say: sc.outro_say });
+  const voice = synthesize(scenes, args.voice ?? sc.voice ?? 'af_heart', work);
   // A Playwright copy can be installed without its browser or its video encoder: use the first that records.
   let browser, ctx, page, failure;
   for (const copy of copies('playwright')) {
@@ -378,8 +383,7 @@ async function main() {
   if (!page) throw failure;
   const rec = new Recorder(page, args.speed, voice);
   await page.setContent("<body style='margin:0;background:#141824'></body>");
-  if (sc.title) await rec.titleCard({ title: sc.title, subtitle: sc.subtitle, duration: sc.title_duration, say: sc.say });
-  for (const [i, scene] of (sc.scenes || []).entries()) {
+  for (const [i, scene] of scenes.entries()) {
     const kind = scene.type || 'browser';
     console.log(`scene ${i + 1}: ${kind} ${scene.url || scene.title || ''}`);
     if (kind === 'title') {
@@ -404,25 +408,23 @@ async function main() {
     }
     if (scene.overlay) await rec.hideLayer(); // the next browser scene continues on the same live page
   }
-  if (sc.outro) await rec.titleCard({ title: sc.outro, subtitle: sc.outro_subtitle, say: sc.outro_say });
   await rec.sayDone();
-  const wall = (Date.now() - rec.t0) / 1000;
+  const dur = (Date.now() - rec.t0) / 1000;
   const video = page.video();
   await ctx.close();
   await browser.close();
 
   const raw = path.join(work, 'raw.mp4');
   // the recording can stop at the last screen change: hold the last frame to the real end
-  ffmpeg('-i', await video.path(), '-vf', `tpad=stop_mode=clone:stop_duration=${wall.toFixed(2)}`, '-t', wall.toFixed(2),
+  ffmpeg('-i', await video.path(), '-vf', `tpad=stop_mode=clone:stop_duration=${dur.toFixed(2)}`, '-t', dur.toFixed(2),
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', '30', raw);
-  const dur = duration(raw);
   fs.mkdirSync(path.dirname(path.resolve(args.output)), { recursive: true });
   // audio inputs after the video: the spoken lines, then the music
   const inputs = [];
   const chains = [];
   for (const { start, file } of rec.said) {
     inputs.push('-i', file);
-    chains.push(`[${chains.length + 1}:a]aformat=sample_rates=44100:channel_layouts=stereo,adelay=${Math.round(start * 1000)}:all=1`);
+    chains.push(`adelay=${Math.round(start * 1000)}:all=1`);
   }
   if (!args.noMusic) {
     let music = args.music;
@@ -433,7 +435,7 @@ async function main() {
     }
     const fade = Math.min(2, dur / 4);
     // quieter under a voice
-    chains.push(`[${chains.length + 1}:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=${args.volume ?? (chains.length ? 0.12 : 0.35)},afade=t=in:st=0:d=1,` +
+    chains.push(`volume=${args.volume ?? (chains.length ? 0.12 : 0.35)},afade=t=in:st=0:d=1,` +
       `afade=t=out:st=${Math.max(dur - fade, 0).toFixed(2)}:d=${fade.toFixed(2)}`);
     inputs.push('-stream_loop', '-1', '-i', music);
   }
@@ -441,7 +443,7 @@ async function main() {
     fs.copyFileSync(raw, args.output);
   } else {
     const mix = `${chains.map((_, i) => `[a${i}]`).join('')}amix=inputs=${chains.length}:normalize=0,apad[a]`;
-    ffmpeg('-i', raw, ...inputs, '-filter_complex', [...chains.map((c, i) => `${c}[a${i}]`), mix].join(';'),
+    ffmpeg('-i', raw, ...inputs, '-filter_complex', [...chains.map((c, i) => `[${i + 1}:a]aformat=sample_rates=44100:channel_layouts=stereo,${c}[a${i}]`), mix].join(';'),
       '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-t', dur.toFixed(2),
       '-movflags', '+faststart', args.output);
   }
