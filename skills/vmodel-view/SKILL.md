@@ -75,7 +75,7 @@ tags") open the page:
 - **✔ / ✘:** a statement with others below it is covered when they all are; any
   other, when a test file names it. One gap marks everything above it ✘, and
   nothing below; each ✘ says why.
-- **requirements / spec:** the statement's layer, from its page
+- **requirements / spec:** where the statement sits, from its page
   (`devpowers:vmodel`, "Docs layout"). A folder named after a layer still
   counts: `requirements/` and `user_guide/` hold requirements, any other spec.
 - **no parent statement:** a spec statement with none above it. Fine for a

@@ -56,9 +56,10 @@ tests.
 
 ## Docs layout
 
-Pages follow topics, not layers. Requirements are one layer of a topic's docs;
+Pages follow topics, not layers. The layers stay as the table above has them;
+only their pages change. A topic's requirements are one part of its docs, and
 architecture and design share the other, its spec: architecture is the rule,
-design is the mechanic. A topic grows through three stages, with `docs/` as the
+design is the mechanism. A topic grows through three stages, with `docs/` as the
 docs root. A project skill may change the layout.
 
 **1. One page.** Every topic starts here. Above the `## Spec` heading is
@@ -143,7 +144,9 @@ diff and in `vmodel-view`, which lists the statement by its sentence.
 
 - **A statement may start at any layer.** With no parent, it stands on its
   own there; do not invent a requirement for it.
-- **The layer comes from the page** (see "Docs layout"), never from the tags.
+- **The layer is never part of the tags.** The page tells requirements from
+  spec (see "Docs layout"); in a spec, a rule is architecture and a mechanism
+  is design.
 - **Tags do not follow the page's headings.** Headings order the prose; moving
   or renaming one changes no ID.
 - **The statement reads whole without its marker**: a full sentence a reader
