@@ -166,13 +166,13 @@ def warn_malformed(path: str, text: str, docs_root: str) -> None:
 def place(path: str, lines: list[str], n: int, docs_root: str) -> tuple[str, str]:
     r"""(layer, topic) of the statement on line `n` of a doc, given as `prose` lines (devpowers:vmodel, "Docs layout").
 
-    Spec is a `*_spec.md` page, a page not named after its folder, or the lines under a Spec heading:
+    Spec is a page not named after its folder, or the lines under a Spec heading:
 
     >>> one = ["# Export", "A.", "## Spec", "B.", "# Other", "C."]
     >>> [place("docs/export.md", one, n, "docs") for n in (2, 4, 6)]
     [('requirements', 'export'), ('spec', 'export'), ('requirements', 'export')]
-    >>> [place(p, [""], 1, "docs") for p in ("docs/export_spec.md", "docs/hooks/hooks.md", "docs/hooks/schedule.md")]
-    [('spec', 'export'), ('requirements', 'hooks'), ('spec', 'hooks')]
+    >>> [place(p, [""], 1, "docs") for p in ("docs/hooks/hooks.md", "docs/hooks/schedule.md")]
+    [('requirements', 'hooks'), ('spec', 'hooks')]
     >>> [place(p, [""], 1, "docs") for p in ("docs/user_guide/hooks.md", "docs/architecture/hooks.md")]
     [('requirements', 'hooks'), ('spec', 'hooks')]
 
@@ -183,22 +183,21 @@ def place(path: str, lines: list[str], n: int, docs_root: str) -> tuple[str, str
     """
     *folders, page = path.removeprefix(docs_root + "/").removesuffix(".md").split("/")
     folder = folders[-1] if folders else ""
-    topic = folder if folder and folder not in LAYERS else page.removesuffix("_spec")
+    topic = folder if folder and folder not in LAYERS else page
     under = 0  # the level of the Spec heading the line sits under
     for line in lines[: n - 1]:
         if m := re.match(r"(#+)\s+(.*)", line):
             under = len(m[1]) if m[2].strip().lower() == "spec" else under * (len(m[1]) > under)
     root = folders[0] if folders else ""
     by_folder = root not in GUIDES if root in LAYERS else folder and page != folder
-    spec = page.endswith("_spec") or under or by_folder
-    return ("spec" if spec else "requirements"), topic
+    return ("spec" if under or by_folder else "requirements"), topic
 
 
 def order(path: str, docs_root: str) -> tuple:
     """Sort key: the docs first, by topic, a topic's requirements before its spec; then the rest by path.
 
-    >>> sorted(["tests/a.py", "docs/hooks/schedule.md", "docs/export_spec.md", "docs/hooks/hooks.md", "docs/export.md"], key=lambda p: order(p, "docs"))
-    ['docs/export.md', 'docs/export_spec.md', 'docs/hooks/hooks.md', 'docs/hooks/schedule.md', 'tests/a.py']
+    >>> sorted(["tests/a.py", "docs/hooks/schedule.md", "docs/hooks/hooks.md", "docs/export.md"], key=lambda p: order(p, "docs"))
+    ['docs/export.md', 'docs/hooks/hooks.md', 'docs/hooks/schedule.md', 'tests/a.py']
     """
     if not is_doc(path, docs_root):
         return (1, "", False, path)

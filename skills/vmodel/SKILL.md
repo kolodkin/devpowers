@@ -67,7 +67,7 @@ Two decisions shape the layout:
 
 The layers stay as in the table above. On the page, a topic has two parts: its
 requirements, and its spec, which holds both architecture (the rule) and design
-(the mechanism). It grows through three stages, with `docs/` as the docs root:
+(the mechanism). It grows in two stages, with `docs/` as the docs root:
 
 **1. One page.** Requirements above the `## Spec` heading, spec under it.
 
@@ -81,34 +81,30 @@ You can download the current result as CSV. <!-- req: export, csv -->
 Rows are streamed, never held whole. <!-- req: export, csv, streaming -->
 ```
 
-**2. Two pages.** Split when the spec outgrows the page: past about 500 lines,
-or when a reader of the requirements must scroll past mechanics to find them.
-
-```
-docs/export.md         requirements
-docs/export_spec.md    spec
-```
-
-**3. A folder.** Split when the spec has about three parts of its own, or
-passes 500 lines itself. The page named after its folder is the topic's
-requirements; every other page in it is a spec.
+**2. A folder.** Split when one page is not enough: past about 500 lines, or
+when a reader of the requirements must scroll past mechanics to find them. The
+page named after its folder is the topic's requirements; every other page in
+it is spec. Start with one `spec.md`, and give a part its own page when it
+needs one.
 
 ```
 docs/export/
   export.md            requirements
-  csv.md               spec
-  xls.md               spec
+  spec.md              spec
+  csv.md               spec of one part
 ```
 
-A part that grows enough gets its own folder by the same rules:
+A part that outgrows its page gets its own folder by the same rule:
 `export/csv/csv.md`, with its specs beside it.
 
 - **The numbers are hints.** The writer decides when to split; a page that
   still reads well stays whole.
 - **A move changes no ID**, so no test: tags do not depend on a page's path or
   headings.
-- **A published user guide starts split**: its pages are the requirements, in
-  `docs/user_guide/`.
+- **With a published user guide, the layers keep a folder each**: requirements
+  in `docs/user_guide/`, specs in `docs/architecture/`, one page per topic, each
+  growing into a folder as above. **Why:** the guide already holds the
+  requirements, so a topic folder would hold only a spec.
 - **Docs for contributors** live in `docs/contributor/`.
 
 ## Statements and tags
