@@ -7,7 +7,8 @@ description: Use when the user wants to see every requirement of a repo, not jus
 
 `vmodel_view.py` lists every tagged statement of the docs (`devpowers:vmodel`),
 with the tests that name it, in one of two formats. It imports the parsers from
-the `vmodel-diff` skill, so keep the two folders side by side.
+the `vmodel-diff` skill, whose Req diff shows this page's tree (`tree_html`,
+`tree.css`, `tree.js`), so keep the two folders side by side.
 
 | | `--html` | `--md` |
 |---|---|---|

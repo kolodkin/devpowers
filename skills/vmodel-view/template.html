@@ -5,7 +5,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-/* the vmodel-diff page's look, cut down to a list */
+/* the vmodel-diff page's look; the tree's own rules are tree.css */
 :root{color-scheme:light dark;--bg:light-dark(#eef1f7,#0b0d13);--ink:light-dark(#0f1420,#eef1f7);--mute:light-dark(#566074,#9aa3b5);--line:light-dark(rgb(15 20 32/.1),rgb(255 255 255/.1));
 --glass:light-dark(rgb(255 255 255/.6),rgb(40 46 60/.5));--edge:light-dark(rgb(255 255 255/.85),rgb(255 255 255/.16));--red:light-dark(#d1002a,#ff6b86);--link:light-dark(#0a5ea8,#7cc4ff);
 --blob1:light-dark(#9ec5ff,#1d3f8a);--blob2:light-dark(#ffc2e2,#6b1f55)}
@@ -15,52 +15,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,syste
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(60vmax 60vmax at 8% 0%,var(--blob1),transparent 60%),radial-gradient(50vmax 50vmax at 100% 20%,var(--blob2),transparent 60%)}
 h1{font-size:clamp(32px,5vw,52px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0 0 12px;overflow-wrap:anywhere}
 p{margin:0;color:var(--mute)}a{color:var(--link)}
-.filters label{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;cursor:pointer}#gap{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--red)}
-input{font:inherit;color:var(--ink);background:var(--glass);border:1px solid var(--edge);border-radius:999px;min-height:44px;padding:0 18px;width:100%}
-.filters{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:20px}.filters>div{flex:1 1 280px;max-width:420px}
-#chips{display:flex;flex-wrap:wrap;gap:8px}#chips:not(:empty){margin-top:10px}#chips button{font:600 14px Archivo,system-ui,sans-serif;color:var(--bg);background:var(--ink);border:0;border-radius:999px;min-height:36px;padding:0 14px;cursor:pointer}
-section{background:var(--glass);border:1px solid var(--edge);border-radius:24px;margin-top:24px;padding:16px 20px}
-h2{font-size:20px;font-weight:800;margin:0 0 4px}small{color:var(--mute);font-weight:600}
-article{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:4px 24px;padding:14px 0;border-top:1px solid var(--line)}
-article>div{overflow-wrap:anywhere;font-size:15px}
-code{display:block;font:600 14px/1.7 "JetBrains Mono",ui-monospace,monospace}
-h3{font-size:13px;font-weight:500;color:var(--mute);margin:0}ul+h3{margin-top:10px}
-ul{margin:0 0 4px;padding-left:18px}li a{color:var(--ink);text-decoration-color:var(--mute)}
-summary{color:var(--mute);font-size:14px;cursor:pointer}details li{font-size:14px;color:var(--mute)}
-/* the header of the rows on screen stays in view */
-section:not(.grouped)>h2,.group>h3{position:sticky;top:0;z-index:1;background:var(--bg);margin:0 -20px;padding:8px 20px}
-.group>h3{font-size:17px;font-weight:700;color:var(--ink);margin-top:16px}article>div:first-child{padding-left:var(--in,0)}
-.ok{color:light-dark(#0a7a3c,#4fd18b)}em{color:var(--red);font-style:normal;font-weight:600}
-[hidden]{display:none!important}
-@media(max-width:700px){article{grid-template-columns:minmax(0,1fr)}article>div{padding-left:var(--in,0)}}
+$tree_css[hidden]{display:none!important}
 </style></head><body>
 <header><h1>V-model view of $repo</h1>
 <p>$statements statements and $tests tests on $ref at <a href="$commit_url" target="_blank" rel="noopener">$sha</a>: $untested uncovered, and $loose tests with no statement. Each link opens the source on GitHub with the lines highlighted.</p>
-<div class="filters"><div><input id="tag" list="tags" autocomplete="off" aria-label="Filter by tag" placeholder="Filter by tag"><datalist id="tags"></datalist><div id="chips" aria-live="polite"></div></div>
-<div><input id="q" type="search" aria-label="Search text" placeholder="Search text: statement, test or file name"></div>
-<label><input id="gap" type="checkbox"> Only uncovered</label></div></header>
-<main>$body</main>
-<script>{
-const at=i=>document.getElementById(i),q=at('q'),gap=at('gap'),tag=at('tag'),chips=at('chips'),picked=[];
-const rows=[...document.querySelectorAll('article')],tagsOf=new Map(rows.map(r=>[r,r.dataset.tags?r.dataset.tags.split(','):[]])),textOf=new Map(rows.map(r=>[r,r.textContent.toLowerCase()]));
-const all=new Set([...tagsOf.values()].flat());
-// every picked tag, plus a tag containing what is typed, plus the text
-function show(){const t=q.value.trim().toLowerCase(),x=tag.value.trim().toLowerCase(),left=new Set();
-  for(const r of rows){const g=tagsOf.get(r),base=picked.every(p=>g.includes(p))&&(!gap.checked||'gap' in r.dataset)&&textOf.get(r).includes(t);
-    if(base)g.forEach(v=>left.add(v));
-    r.hidden=!(base&&(!x||g.some(v=>v.toLowerCase().includes(x))))}
-  for(const s of document.querySelectorAll('section,.group')){let n=0;
-    for(const r of s.querySelectorAll('article'))if(!r.hidden)n+=+(r.dataset.n||1);
-    s.hidden=!n;s.querySelector('small').textContent=n}
-  // offer only tags that still leave a row; the browser matches them by "contains"
-  at('tags').replaceChildren(...[...left].filter(v=>!picked.includes(v)).sort().map(v=>new Option(v,v)));
-  chips.replaceChildren(...picked.map((p,i)=>{const b=document.createElement('button');b.type='button';b.textContent=p+' ×';b.ariaLabel='Remove tag '+p;
-    b.onclick=()=>{picked.splice(i,1);show();tag.focus()};return b}))}
-function pick(v){if(!v)return;if(!picked.includes(v))picked.push(v);tag.value='';show()}
-// a choice from the list, unlike typing, has no inputType or says it replaced the text
-tag.oninput=e=>all.has(tag.value)&&(!e.inputType||e.inputType==='insertReplacementText')?pick(tag.value):show();
-tag.onkeydown=e=>{const x=tag.value.trim().toLowerCase();
-  if(e.key==='Enter'&&x){const o=[...at('tags').options].map(o=>o.value);pick(o.find(v=>v.toLowerCase()===x)||o.find(v=>v.toLowerCase().includes(x)))}
-  else if(e.key==='Backspace'&&!tag.value&&picked.length){picked.pop();show()}};
-q.oninput=gap.onchange=show;show();
-}</script></body></html>
+<div class="filters">$filters</div></header>
+<main class="tree">$body</main>
+<script>$tree_js</script></body></html>

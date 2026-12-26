@@ -1,0 +1,21 @@
+/* the statement tree and its filters, for the vmodel-view and vmodel-diff pages */
+.filters{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:20px}.filters>div{flex:1 1 280px;max-width:420px}
+.filters label{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;cursor:pointer}
+.filters input,.filters select{font:inherit;color:var(--ink);background:var(--glass);border:1px solid var(--edge);border-radius:999px;min-height:44px;padding:0 18px;width:100%}
+.filters select{width:auto;max-width:100%;font-weight:600}
+#gap{width:18px;height:18px;min-height:0;margin:0;padding:0;accent-color:var(--red)}
+#chips{display:flex;flex-wrap:wrap;gap:8px}#chips:not(:empty){margin-top:10px}#chips button{font:600 14px Archivo,system-ui,sans-serif;color:var(--bg);background:var(--ink);border:0;border-radius:999px;min-height:36px;padding:0 14px;cursor:pointer}
+.tree section{background:var(--glass);border:1px solid var(--edge);border-radius:24px;margin-top:24px;padding:16px 20px}
+.tree p{margin:0;color:var(--mute)}.tree a{color:var(--link)}
+.tree h2{display:block;font-size:20px;font-weight:800;margin:0 0 4px}.tree small{color:var(--mute);font-weight:600}
+.tree article{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:4px 24px;padding:14px 0;border-top:1px solid var(--line)}
+.tree article>div{overflow-wrap:anywhere;font-size:15px}
+.tree code{display:block;font:600 14px/1.7 "JetBrains Mono",ui-monospace,monospace}
+.tree h3{font-size:13px;font-weight:500;color:var(--mute);margin:0}.tree ul+h3{margin-top:10px}
+.tree ul{margin:0 0 4px;padding-left:18px}.tree li a{color:var(--ink);text-decoration-color:var(--mute)}
+.tree summary{color:var(--mute);font-size:14px;cursor:pointer}.tree details li{font-size:14px;color:var(--mute)}
+/* the header of the rows on screen stays in view, under the diff page's bar */
+.tree section:not(.grouped)>h2,.tree .group>h3{position:sticky;top:var(--bh,0px);z-index:1;background:var(--bg);margin:0 -20px;padding:8px 20px}
+.tree .group>h3{font-size:17px;font-weight:700;color:var(--ink);margin-top:16px}.tree article>div:first-child{padding-left:var(--in,0)}
+.tree .ok{color:light-dark(#0a7a3c,#4fd18b)}.tree em{color:var(--red);font-style:normal;font-weight:600}
+@media(max-width:700px){.tree article{grid-template-columns:minmax(0,1fr)}.tree article>div{padding-left:var(--in,0)}}

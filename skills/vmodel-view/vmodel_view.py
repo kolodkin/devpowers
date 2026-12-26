@@ -20,7 +20,7 @@ import subprocess
 import sys
 from itertools import groupby
 from pathlib import Path
-from typing import Iterator, NamedTuple
+from typing import Callable, Iterable, Iterator, NamedTuple
 from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vmodel-diff"))
@@ -301,9 +301,11 @@ class View:
             return "below it, " + "; ".join(", ".join(self.stated[j].tags[len(self.stated[i].tags):]) for j in below)
         return "" if i in self.proved or self.below[i] else "no test names it"
 
-    def coverage(self) -> str:
+    def coverage(self, ids: Iterable[str] | None = None) -> str:
+        """The count line of the statements `ids`, all of them without it."""
+        gaps = [i in self.uncovered for i in (self.stated if ids is None else ids)]
         return (
-            f"{len(self.stated) - len(self.uncovered)} covered, {len(self.uncovered)} uncovered. "
+            f"{len(gaps) - sum(gaps)} covered, {sum(gaps)} uncovered. "
             "A statement with others below it is covered when they all are; any other, when a test names it."
         )
 
@@ -343,22 +345,40 @@ def link(blob: str, span: Span) -> str:
     return f'<a href="{html.escape(blob + quote(path))}{plain}#L{a}{to}" target="_blank" rel="noopener">{html.escape(label)}</a>'
 
 
-def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
-    blob = f"{repo_url.rstrip('/')}/blob/{sha}/"
+FILTERS = (
+    '<div><input id="tag" list="tags" autocomplete="off" aria-label="Filter by tag" placeholder="Filter by tag"><datalist id="tags"></datalist><div id="chips" aria-live="polite"></div></div>\n'
+    '<div><input id="q" type="search" aria-label="Search text" placeholder="Search text: statement, test or file name"></div>\n'
+    '<label><input id="gap" type="checkbox"> Only uncovered</label>'
+)
+
+
+def shared() -> dict[str, str]:
+    """What the vmodel-diff page takes as it is: the tree's filters, CSS and JS, for its template to place."""
+    return {"filters": FILTERS, "tree_css": TEMPLATE.with_name("tree.css").read_text(encoding="utf-8"), "tree_js": TEMPLATE.with_name("tree.js").read_text(encoding="utf-8")}
+
+
+def tree_html(v: View, cases: Cases, to: Callable[[Span], str], shown: set[str] | None = None, flags: Callable[[str], str] = lambda i: "") -> str:
+    """The statements and their tests as HTML, for this page and the vmodel-diff one.
+
+    `to` links a span. `shown` keeps only those IDs, and leaves out the tests with no statement; `flags` gives an
+    ID's row more attributes.
+    """
+    keep = [r for r in v.tree() if shown is None or r[1] in shown]
+    orphans = [i for i in v.orphans if shown is None or i in shown]
 
     def items(ss: list[Span]) -> str:
         out = ""
         for s in ss:
             ids = case_ids(cases, s)
             fold = f"<details><summary>{len(ids)} case{'s' * (len(ids) > 1)}</summary><ul>{''.join(f'<li>{html.escape(c)}</li>' for c in ids)}</ul></details>"
-            out += f"<li>{link(blob, s)}{fold if ids else ''}</li>"
+            out += f"<li>{to(s)}{fold if ids else ''}</li>"
         return f"<ul>{out}</ul>"
 
     def tests_of(i: str) -> str:
         return "".join(f"<h3>{html.escape(path)}</h3>{items(ss)}" for path, ss in by_file(v.tests.get(i, [])))
 
     body = ""
-    if v.stated:
+    if keep:
         def statement(depth: int, i: str, p: Statement, orphan: bool) -> str:
             gap = v.uncovered.get(i)
             if gap:
@@ -366,9 +386,9 @@ def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
             else:
                 note = "" if i in v.tests else "<small>covered by the statements below</small>"
             return (
-                f'<article style="--in:{depth * 22}px" data-tags="{html.escape(",".join(p.tags))}"{" data-gap" if gap else ""}>'
+                f'<article style="--in:{depth * 22}px" data-id="{html.escape(i)}" data-tags="{html.escape(",".join(p.tags))}"{" data-gap" if gap else ""}{flags(i)}>'
                 f'<div><code>{MARKS[bool(gap)]} {html.escape(", ".join(p.tags))}</code>{inline(p.text)}<br>'
-                f'<small>{p.layer}</small> {link(blob, p.span)}{" <small>· no parent statement</small>" * orphan}</div>'
+                f'<small>{p.layer}</small> {to(p.span)}{" <small>· no parent statement</small>" * orphan}</div>'
                 f"<div>{tests_of(i)}{note}</div></article>"
             )
 
@@ -378,23 +398,28 @@ def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
             return html.escape(f"{topic.capitalize()}: {', '.join(tags)}")
 
         # the tree is sorted by tags, so statements that share their first two are neighbours
-        body = f'<section class="grouped"><h2>Statements <small>{len(v.stated)}</small></h2><p>{v.coverage()}</p>' + "".join(
+        body = f'<section class="grouped"><h2>Statements <small>{len(keep)}</small></h2><p>{v.coverage(r[1] for r in keep)}</p>' + "".join(
             f'<div class="group"><h3>{heading(tags, rows)} <small></small></h3>{"".join(statement(*r) for r in rows)}</div>'
-            for tags, rows in ((tags, list(g)) for tags, g in groupby(v.tree(), key=lambda r: r[2].tags[:2]))
+            for tags, rows in ((tags, list(g)) for tags, g in groupby(keep, key=lambda r: r[2].tags[:2]))
         ) + "</section>"
-    if v.orphans:
-        body += f'<section><h2>{ORPHANS} <small>{len(v.orphans)}</small></h2>' + "".join(
-            f'<article data-tags="{html.escape(i.replace("/", ","))}"><div><code>{html.escape(i.replace("/", ", "))}</code></div><div>{tests_of(i)}</div></article>'
-            for i in v.orphans
+    if orphans:
+        body += f'<section><h2>{ORPHANS} <small>{len(orphans)}</small></h2>' + "".join(
+            f'<article data-id="{html.escape(i)}" data-tags="{html.escape(i.replace("/", ","))}"{flags(i)}><div><code>{html.escape(i.replace("/", ", "))}</code></div><div>{tests_of(i)}</div></article>'
+            for i in orphans
         ) + "</section>"
-    if v.loose:
+    if v.loose and shown is None:
         body += f'<section><h2>Tests with no statement <small>{len(v.loose)}</small></h2><p>{LOOSE_NOTE}</p>' + "".join(
             f'<article data-n="{len(ss)}"><div><code>{html.escape(path)}</code></div><div>{items(ss)}</div></article>' for path, ss in by_file(v.loose)
         ) + "</section>"
+    return body
+
+
+def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
+    blob = f"{repo_url.rstrip('/')}/blob/{sha}/"
     return string.Template(TEMPLATE.read_text(encoding="utf-8")).substitute(
-        v.counts, repo=html.escape(repo_url.rstrip("/").rsplit("/", 1)[-1]), ref=html.escape(ref), sha=sha[:7],
+        v.counts | shared(), repo=html.escape(repo_url.rstrip("/").rsplit("/", 1)[-1]), ref=html.escape(ref), sha=sha[:7],
         commit_url=html.escape(f"{repo_url.rstrip('/')}/commit/{sha}"),
-        body=body or "<p>No req: markers found.</p>",
+        body=tree_html(v, cases, lambda s: link(blob, s)) or "<p>No req: markers found.</p>",
     )
 
 
@@ -507,6 +532,31 @@ def read_repo(top: str, sha: str | None) -> dict[str, str]:
     return out
 
 
+def survey(top: str, sha: str | None, docs_root: str, listings: list[Path]) -> tuple[View, Cases]:
+    """The repo's view and its tests' cases, with a warning for each marker or list that is off."""
+    files = read_repo(top, sha)
+    found, loose = [], []
+    stated: dict[str, Statement] = {}
+    for path, text in files.items():
+        warn_malformed(path, text, docs_root)
+        for i, p in stated_in(path, text, docs_root):
+            if i in stated:  # the same tags, or tags that differ only by a space and a hyphen
+                was = stated[i].span
+                print(f"warning: {i} is stated twice, at {was[0]}:{was[1]} and {path}:{p.span[1]}; the page shows the second", file=sys.stderr)
+            stated[i] = p
+        here = spans(path, text)
+        found += here
+        if is_code(path):
+            loose += untagged(path, text, {s[2] for _, s in here})
+    cases: Cases = {}
+    for listing in listings:
+        new = collected(listing.read_text(encoding="utf-8"), top)
+        cases |= new
+        if not new or {path for path, _ in new} - files.keys():
+            print(f"warning: {listing} lists no tests, or files not in the repo", file=sys.stderr)
+    return View(found, loose, stated), cases
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="List every tagged statement with its tests.")
     kind = ap.add_mutually_exclusive_group(required=True)
@@ -526,27 +576,7 @@ def main() -> None:
     mine = Path(top, "vmodel.md")
     if a.md and not a.out and mine.is_file() and not mine.read_text(encoding="utf-8", errors="replace").startswith("# V-model view of"):
         ap.error("vmodel.md exists and this script did not write it; pass --out to name another file")
-    files = read_repo(top, sha)
-    found, loose = [], []
-    stated: dict[str, Statement] = {}
-    for path, text in files.items():
-        warn_malformed(path, text, a.docs_root)
-        for i, p in stated_in(path, text, a.docs_root):
-            if i in stated:  # the same tags, or tags that differ only by a space and a hyphen
-                was = stated[i].span
-                print(f"warning: {i} is stated twice, at {was[0]}:{was[1]} and {path}:{p.span[1]}; the page shows the second", file=sys.stderr)
-            stated[i] = p
-        here = spans(path, text)
-        found += here
-        if is_code(path):
-            loose += untagged(path, text, {s[2] for _, s in here})
-    cases: Cases = {}
-    for listing in a.tests:
-        new = collected(listing.read_text(encoding="utf-8"), top)
-        cases |= new
-        if not new or {path for path, _ in new} - files.keys():
-            print(f"warning: {listing} lists no tests, or files not in the repo", file=sys.stderr)
-    view = View(found, loose, stated)
+    view, cases = survey(top, sha, a.docs_root, a.tests)
     out = a.out or (Path(".vmodel-view/index.html") if sha else Path(top, "vmodel.md"))
     if sha:
         text = page(view, cases, a.repo_url, git("branch", "--show-current").strip() or sha[:7], sha)

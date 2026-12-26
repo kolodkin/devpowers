@@ -1,6 +1,6 @@
 ---
 name: vmodel-diff
-description: Use when the user wants to review the docs and tests of a branch or pull request, by Markdown file or by requirement, e.g. "vmodel diff", "md diff", "req diff", "docs-only diff", "show me the .md changes of the PR", "what changed for this requirement", and when a comment sent to Claude arrives on such a page. Builds one HTML page of the doc and test diffs with a view dropdown (MD, Req, Non-req), a file list, per-file Viewed checkboxes and per-line comments, and publishes it as a claude.ai artifact.
+description: Use when the user wants to review the docs and tests of a branch or pull request, by Markdown file or by requirement, e.g. "vmodel diff", "md diff", "req diff", "docs-only diff", "show me the .md changes of the PR", "what changed for this requirement", and when a comment sent to Claude arrives on such a page. Builds one HTML page of the doc and test diffs with a view dropdown (Req, MD, Non-req), the vmodel-view tree of the statements the changes touch, per-file Viewed checkboxes and per-line comments, and publishes it as a claude.ai artifact.
 ---
 
 # V-model diff page
@@ -10,7 +10,8 @@ one requirement, so `vmodel_diff.py` fills `template.html` (both beside this
 file) from `git diff BASE...HEAD`, keeping `.md` files, test files (by path:
 `tests/`, `__tests__/`, `e2e/`, `test_*`, `*.test.*`, `*.spec.*`) and any file with a
 `req:` marker (`devpowers:vmodel`). Other source code is left out. Same
-branch, base and arguments, same bytes.
+branch, base and arguments, same bytes. The tree of Req diff is the
+`vmodel-view` skill's, so keep the two folders side by side.
 
 ## Steps
 
@@ -39,7 +40,8 @@ branch, base and arguments, same bytes.
 
    `--base` defaults to `origin/main`; pass `--base origin/BRANCH` for
    another default branch, and `--docs-root DIR` when the docs root is not
-   `docs` (only pages under it state requirements).
+   `docs` (only pages under it state requirements). `--tests FILE` per
+   list shows parametrized cases, as in `devpowers:vmodel-view`.
 
 3. Publish it with the claude-artifacts `publish_files` tool, the file
    `.vmodel-diff/index.html` served as `index.html`:
@@ -71,22 +73,32 @@ the publishing session wakes with the artifact and the thread.
 
 ## How the page behaves
 
-- A dropdown picks the view; each shows whole file diffs:
+- The header is the view page's: a title, one line of counts, then the
+  filters. A dropdown picks the view; each shows whole file diffs:
+  - **Req diff** (the default when a changed file names a requirement): the
+    `devpowers:vmodel-view` tree, in place of the file list, of the
+    statements a changed file states or tests, each ✔ or ✘ by the whole
+    repo's tests. Below it, the diffs of the files naming a statement left in
+    the tree, those statements highlighted: a doc's over the bullet,
+    paragraph or table row its marker sits in, a test's on the marker line.
+    - A second dropdown picks the files: **MD only** (the default), **MD +
+      tests** or **Tests only**; the tree keeps the statements with such a
+      file in the diff.
+    - The tag filter, the text search and **Only uncovered** narrow the tree,
+      and the diffs with it.
+    - A statement's doc and test links land on their row in the diff, showing
+      a file of the other kind first; one with no row there, an unchanged
+      test or a line outside the diff's context, opens GitHub at the commit.
+    - **Tests with no statement** is left out: they are in Non-req diff.
   - **MD diff**: every `.md` file.
-  - **Req diff**: files that name a requirement. A second dropdown picks one
-    requirement seen in the diff, or all: it narrows the page to the files
-    naming that requirement anywhere and highlights it. In a doc the highlight runs
-    over the bullet, paragraph or table row its marker sits in
-    (`<!-- req: tag 1, tag 2 -->`); in a test it is the marker line only.
   - **Non-req diff**: docs and tests that name no requirement.
-- A marker outside the diff's context lines is not highlighted or listed in
-  the dropdown (its file still shows under **All**), and a deleted
-  file counts as naming no requirement.
+- A deleted file counts as naming no requirement.
 - A sticky header sets the diff text size and **Wrap lines** (off: long
   lines scroll sideways), kept in the viewer's browser across PRs. Each
   file's name sticks under it while that file's diff scrolls past.
-- File list (the docs by topic, a topic's requirements before its spec, then
-  the rest), then one section per file with old and new line numbers.
+- MD and Non-req diff open with a file list (the docs by topic, a topic's
+  requirements before its spec, then the rest). Every view has one section
+  per file, with old and new line numbers.
 - **Viewed** (at the top and bottom of each file) collapses it, ticks it in the list and keeps it at the top of the page.
   Ticks live in the viewer's browser (`localStorage`, one key per PR, or per branch with no PR). A tick
   is tied to that file's diff, so a new commit clears only the files it
