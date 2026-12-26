@@ -16,6 +16,7 @@ import html
 import re
 import string
 import subprocess
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -29,10 +30,12 @@ LAYERS = GUIDES | {"architecture", "designs"}  # folders named after a layer, no
 # a doc's statement holds a hidden `<!-- req: tag 1, tag 2: short description -->`, the description optional
 TAG = r"[a-z0-9]+(?:[ -][a-z0-9]+)*"
 TAGS = rf"{TAG}(?:, {TAG})+"
-STATED = re.compile(rf"<!--\s*req:\s*({TAGS})(?::\s*(.*?))?\s*-->")
+MARKER = re.compile(r"<!--\s*req:(.*?)-->", re.S)
+STATED = re.compile(rf"({TAGS})(?:: (.*))?")  # what a marker holds, its line breaks and spaces made one space
 BULLET = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
 TAG_MARK = re.compile(rf"\s*(?:#|//|--|/?\*+)\s*req:\s*({TAGS})\s*(?:\*/)?$")  # a statement's tags as written
-TEST_PATH = re.compile(r"(^|/)(tests?|e2e|specs?)/|(^|/)test_|[._-](test|spec)\.")
+TEST_MARK = re.compile(r"\s*(?:#|//|--|/?\*+)\s*req:")  # meant as one, well formed or not
+TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|e2e|specs?)/|(^|/)test_|[._-](test|spec)\.")
 
 
 def statement_id(tags: str) -> str:
@@ -53,46 +56,97 @@ def named_ids(line: str) -> list[str]:
     return [statement_id(m[1])] if (m := TAG_MARK.match(line)) else []
 
 
+FENCE = re.compile(r"\s*(`{3,}|~{3,})(.*)")
+# a comment, or inline code within one block; whichever starts first wins, as in Markdown
+CODE = re.compile(r"<!--.*?-->|(?<!`)(`+)(?!`)(?:(?!\n\s*(?:\n|[-*+]\s|\d+[.)]\s|\||#)).)+?(?<!`)\1(?!`)", re.S)
+
+
+def prose(text: str) -> str:
+    r"""A doc with its code, blocks and inline, blanked out: an example in code is no marker or heading.
+
+    >>> prose("a `# b` c\n~~~~\n~~~\n# d\n~~~~\ne").split("\n")
+    ['a       c', '    ', '   ', '   ', '    ', 'e']
+    """
+    out, fence = [], ""
+    for line in text.splitlines():
+        m = FENCE.match(line)
+        if fence:
+            closes = m and m[1].startswith(fence) and not m[2].strip()
+            out.append(" " * len(line))
+            fence = "" if closes else fence
+        elif m and not (m[1][0] == "`" and "`" in m[2]):
+            fence = m[1]
+            out.append(" " * len(line))
+        else:
+            out.append(line)
+    return CODE.sub(lambda m: re.sub(r"[^\n]", " ", m[0]) if m[1] else m[0], "\n".join(out))
+
+
 def statements(path: str, text: str, docs_root: str) -> Iterator[tuple[int, int, re.Match[str]]]:
     r"""(first line, last line, `STATED` match) of each tagged statement of a doc.
 
-    A statement is the bullet, paragraph or table row its marker sits in, anywhere; an example in a code block or in inline code is none:
+    A statement is the bullet, paragraph or table row its marker sits in, anywhere, or the one right below a marker on
+    a line of its own; an example in code is none:
 
-    >>> doc = "Intro.\n\n- A file <!-- req: a, b: csv download -->\n  downloads.\n- Plain.\n\n| CPU | 10 s <!-- req: a, c --> |\n```\n<!-- req: a, d -->\n```"
-    >>> [(first, last, m[1], m[2]) for first, last, m in statements("docs/r/x.md", doc, "docs")]
-    [(3, 4, 'a, b', 'csv download'), (7, 7, 'a, c', None)]
-    >>> [(first, last, m[1]) for first, last, m in statements("docs/r/x.md", "<!-- req: a, b -->\nOne. <!-- req: a, c -->\n\nOther.", "docs")]
-    [(1, 2, 'a, b'), (1, 2, 'a, c')]
-    >>> [m[1] for _, _, m in statements("docs/r/x.md", "Write `<!-- req: a, b -->` after `it`. <!-- req: a, c -->", "docs")]
-    ['a, c']
+    >>> at = lambda doc: [(first, last, m[1], m[2]) for first, last, m in statements("docs/r/x.md", doc, "docs")]
+    >>> at("Intro.\n\n- A file <!-- req: a, b: csv\n  download -->\n  downloads.\n- Plain.\n\n| CPU | 10 s <!-- req: a, c --> |\n```\n<!-- req: a, d -->\n```")
+    [(3, 5, 'a, b', 'csv download'), (8, 8, 'a, c', None)]
+    >>> at("<!-- req: a, b -->\nOne. <!-- req: a, c -->\n\nOther.")
+    [(1, 2, 'a, b', None), (1, 2, 'a, c', None)]
+    >>> at("- A.\n<!-- req: a, b -->\n- B.\n- C\n  <!-- req: a, c -->\n- D.")
+    [(3, 3, 'a, b', None), (4, 5, 'a, c', None)]
+    >>> at("Write `x <!-- req: a, b -->` after `it`. <!-- req: a, c -->")
+    [(1, 1, 'a, c', None)]
     """
     if not path.endswith(".md") or not path.startswith(docs_root + "/"):
         return
-    lines = text.splitlines()
+    clean = prose(text)
+    lines = clean.split("\n")
+    bare = MARKER.sub(lambda m: re.sub(r"[^\n]", "", m[0]), clean).split("\n")  # the lines without their markers
 
     def more(i: int) -> bool:  # line i (from 0) carries on the block of the line above it
-        return i < len(lines) and bool(lines[i].strip()) and not BULLET.match(lines[i]) and not lines[i].lstrip().startswith(("#", "|", "```"))
+        return i < len(lines) and bool(lines[i].strip()) and not BULLET.match(lines[i]) and not lines[i].lstrip().startswith(("#", "|"))
 
-    fenced = False
-    for n, line in enumerate(lines, 1):
-        fence = line.lstrip().startswith("```")
-        fenced ^= fence
-        if fenced or fence:
-            continue
-        for m in STATED.finditer(line):
-            if line[: m.start()].endswith("`") and line[m.end() :].startswith("`"):  # an example in inline code
-                continue
-            first = last = n
-            if not line.lstrip().startswith("|"):  # a table row is one line
-                while first > 1 and more(first - 1) and lines[first - 2].strip() and not lines[first - 2].lstrip().startswith(("#", "|", "```")):
-                    first -= 1
-                while more(last):
-                    last += 1
-            yield first, last, m
+    for marker in MARKER.finditer(clean):
+        if not (m := STATED.fullmatch(" ".join(marker[1].split()))):
+            continue  # `malformed` reports it
+        first = clean.count("\n", 0, marker.start()) + 1
+        last = clean.count("\n", 0, marker.end()) + 1
+        if lines[first - 1].startswith("<!--") and not "".join(bare[first - 1 : last]).strip():
+            below = last
+            while below < len(lines) and lines[below].startswith("<!--") and not bare[below].strip():
+                below += 1
+            if below < len(lines) and (BULLET.match(lines[below]) or lines[below].lstrip().startswith("|")):
+                first = last = below + 1
+        if not lines[first - 1].lstrip().startswith("|"):  # a table row is one line
+            while first > 1 and more(first - 1) and lines[first - 2].strip() and not lines[first - 2].lstrip().startswith(("#", "|")):
+                first -= 1
+            while more(last):
+                last += 1
+        yield first, last, m
+
+
+def malformed(path: str, text: str, docs_root: str) -> list[int]:
+    r"""Lines of a doc or test whose `req:` marker names no statement, so nothing would report what it meant.
+
+    >>> malformed("docs/a.md", "A. <!-- req: a, b -->\n\nB. <!-- req: csv -->\n\n`<!-- req: c -->`", "docs"), malformed("tests/test_a.py", "# req: a, b\n# req: a/b\nreq: x", "docs")
+    ([3], [2])
+    """
+    if path.endswith(".md"):
+        clean = prose(text) if path.startswith(docs_root + "/") else ""
+        return [clean.count("\n", 0, m.start()) + 1 for m in MARKER.finditer(clean) if not STATED.fullmatch(" ".join(m[1].split()))]
+    if not TEST_PATH.search(path):
+        return []
+    return [n for n, line in enumerate(text.splitlines(), 1) if TEST_MARK.match(line) and not TAG_MARK.match(line)]
+
+
+def warn_malformed(path: str, text: str, docs_root: str) -> None:
+    if bad := malformed(path, text, docs_root):
+        print(f"warning: {path}:{bad[0]}: req: marker ignored, its tags are not two or more in lowercase; {len(bad)} in this file", file=sys.stderr)
 
 
 def place(path: str, lines: list[str], n: int, docs_root: str) -> tuple[str, str]:
-    r"""(layer, topic) of the statement on line `n` of a doc (devpowers:vmodel, "Docs layout").
+    r"""(layer, topic) of the statement on line `n` of a doc, given as `prose` lines (devpowers:vmodel, "Docs layout").
 
     Spec is a `*_spec.md` page, a page not named after its folder, or the lines under a Spec heading:
 
@@ -301,6 +355,7 @@ def main() -> None:
         # shortcut: a deleted file has no HEAD text, so it lands in Non-req; read the base side if that matters
         head = subprocess.run(["git", "show", f"HEAD:{f['path']}"], capture_output=True, text=True).stdout
         f["marks"] = marks(f["path"], head, a.docs_root.strip("/"))
+        warn_malformed(f["path"], head, a.docs_root.strip("/"))
         if f["path"].endswith(".md") or f["marks"] or TEST_PATH.search(f["path"]):
             files.append(f)
             if not f["path"].endswith(".md"):

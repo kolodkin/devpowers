@@ -20,12 +20,12 @@ import subprocess
 import sys
 from itertools import groupby
 from pathlib import Path
-from typing import NamedTuple
+from typing import Iterator, NamedTuple
 from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vmodel-diff"))
 import networkx as nx  # noqa: E402
-from vmodel_diff import BULLET, STATED, TEST_PATH, git, named_ids, place, statement_id, statements  # noqa: E402
+from vmodel_diff import BULLET, MARKER, TEST_PATH, git, named_ids, place, prose, statement_id, statements, warn_malformed  # noqa: E402
 
 TEMPLATE = Path(__file__).with_name("template.html")
 
@@ -33,11 +33,13 @@ Span = tuple[str, int, int, str]  # path, first line, last line, link text
 
 COMMENT = re.compile(r"\s*(#|//|\*|/\*|$)")
 # a file's opening lines: a marker above them speaks for the tests that follow, not for the first one
-HEADER = re.compile(r"""\s*(import\b|from\b|["']{3}|["']use )""")
+HEADER = re.compile(r"""\s*(import\b|from\b|["']{3}|["']use |(?:const|let|var)\b.*\brequire\()""")
 QUOTED = r"""\(\s*(?P<q>["'`])(?P<name>(?:\\.|(?!(?P=q)).)+)(?P=q)"""
-GROUP = re.compile(r"\s*(?:class\s+Test\w*|(?:test\.)?describe[\w.]*" + QUOTED + ")")
-# the second form is the `])("name", ...)` that ends a multi-line test.each
-TEST = re.compile(r"\s*(?:(?:async )?def test_(?P<py>\w+)|(?:(?:Deno\.test|test|it)\b(?!\.(?:step|use|describe))[\w.]*(?:\(.*\))?|[\])}]*\))" + QUOTED + ")")
+GROUP = re.compile(r"\s*(?:class\s+Test\w*|(?:test\.)?describe\b[\w.]*(?:\(.*\))?" + QUOTED + ")")
+TEST = re.compile(r"\s*(?:(?:async )?def test_(?P<py>\w+)|(?:(?:Deno\.test|test|it)\b(?!\.(?:step|use|describe))[\w.]*(?:\(.*\))?)" + QUOTED + ")")
+# a call such as `test.each([` whose name comes on the line that closes it, `])("name", ...)`
+OPEN = re.compile(r"\s*(?:(?P<group>(?:test\.)?describe)|test|it)\b(?!\.(?:step|use))[\w.]*[(`<]")
+CLOSE = re.compile(r"\s*[\])}`]+" + QUOTED)
 
 
 NAMED = re.compile(r"\.(py|[cm]?[jt]sx?)$")  # the languages TEST reads
@@ -56,6 +58,47 @@ def test_name(text: str) -> str | None:
     return m and (m["py"].replace("_", " ") if m["py"] else m["name"])
 
 
+def code_lines(lines: list[str]) -> Iterator[tuple[int, str]]:
+    """(line number, line) of the lines that hold code: no blank ones, no inside of a multi-line string."""
+    # shortcut: knows Python's triple double quotes only, add template strings if text at column 0 in one cuts a group short
+    inside = False
+    for n, line in enumerate(lines, 1):
+        if not inside and line.strip():
+            yield n, line
+        inside ^= line.count('"' * 3) % 2 == 1
+
+
+def tests_in(lines: list[str]) -> Iterator[tuple[int, str]]:
+    r"""(line, name) of each test, the name after that of its innermost `describe`.
+
+    >>> list(tests_in(["describe('o', () => {", "  describe('i', () => {", "    it('x', f)", "  })", "  it('y', f)", "})", "test('z', f)"]))
+    [(3, 'i: x'), (5, 'o: y'), (7, 'z')]
+    >>> list(tests_in(["describe.each([", "  [1],", "])('g %s', () => {", "  it('x', f)", "})", "test.each([", "  [1],", "])('t %s', f)"]))
+    [(4, 'g %s: x'), (8, 't %s')]
+    """
+    groups: list[tuple[int, str]] = []
+    opened: tuple[int, bool] | None = None  # a call whose name is still to come: its indent, whether a group
+    for n, line in code_lines(lines):
+        at = indent(line)
+        while groups and at <= groups[-1][0]:
+            groups.pop()
+        pair = "\n".join(lines[n - 1 : n + 1])  # the name can sit on the line after `test(`
+        group = name = None
+        if opened and at == opened[0] and (m := CLOSE.match(line)):
+            group, name = (m["name"], None) if opened[1] else (None, m["name"])
+        elif m := GROUP.match(pair):
+            group = m["name"] or ""
+        elif not (name := test_name(pair)) and (m := OPEN.match(line)):
+            opened = at, bool(m["group"])
+            continue
+        if opened and at <= opened[0]:
+            opened = None
+        if group is not None:
+            groups.append((at, group))
+        elif name:
+            yield n, (f"{groups[-1][1]}: " if groups and groups[-1][1] else "") + name
+
+
 def named_tests(lines: list[str], mark: int) -> list[tuple[int, str]]:
     r"""(line, name) of the tests a marker on line `mark` speaks for: one test, or all in the group, loop or file below it.
 
@@ -69,6 +112,15 @@ def named_tests(lines: list[str], mark: int) -> list[tuple[int, str]]:
     [(3, 'a'), (4, 'b')]
     >>> named_tests(["// req: r, a", 'Deno.test("saves a token", async () => {', "});", 'Deno.test.ignore("b", f);'], 1)
     [(2, 'saves a token')]
+    >>> named_tests(["// req: r, a", "const { test } = require('t')", "test('a', f)", "test('b', f)"], 1)
+    [(3, 'a'), (4, 'b')]
+    >>> named_tests(["# req: r, a", "class TestX:", "    def test_a():", '        x = ""' + '"', "text", '""' + '"', "    def test_b(): ..."], 1)
+    [(3, 'a'), (7, 'b')]
+
+    A test whose name the script cannot read is not mistaken for the next one:
+
+    >>> named_tests(["// req: r, a", "test(TITLE, f)", "", "test('b', f)"], 1)
+    []
     >>> named_tests(["// req: r, a", "func TestOther(t *testing.T) {}"], 1)
     []
     """
@@ -77,25 +129,16 @@ def named_tests(lines: list[str], mark: int) -> list[tuple[int, str]]:
     # a marker inside a deeper block, such as a string in a test, speaks for nothing outside it
     if start == len(lines) or indent(lines[start]) < indent(lines[mark - 1]) - 1:
         return []
-    base, header = indent(lines[start]), HEADER.match(lines[start])
-    out: list[tuple[int, str]] = []
-    group = ""
-    for n in range(start, len(lines)):
-        line = lines[n]
-        if named_ids(line):
+    rest = lines[start:]
+    base, header = indent(rest[0]), HEADER.match(rest[0])
+    end, begun = len(rest), False
+    for n, line in code_lines(rest):
+        opens = not header and indent(line) == base and not re.match(r"\s*[\])}`@]", line) and not COMMENT.match(line)
+        if named_ids(line) or (not header and indent(line) < base) or (opens and begun):
+            end = n - 1
             break
-        if not line.strip():
-            continue
-        if not header and (indent(line) < base or (out and indent(line) == base)):
-            break
-        text = "\n".join(lines[n : n + 2])  # the name can sit on the line after `test(`
-        if g := GROUP.match(text):
-            group = f"{g['name']}: " if g["name"] else ""
-        elif name := test_name(text):
-            out.append((n + 1, group + name))
-            if not header and indent(line) == base:
-                break
-    return out
+        begun |= opens
+    return [(start + n, name) for n, name in tests_in(rest[:end])]
 
 
 class Statement(NamedTuple):
@@ -115,16 +158,21 @@ def stated_in(path: str, text: str, docs_root: str) -> list[tuple[str, Statement
     [('run/next-tick', Statement(tags=['run', 'next tick'], text='runs on the next tick', layer='spec', span=('docs/arch/a.md', 1, 2, 'doc L1-2'), topic='arch'))]
     >>> [(i, p.text) for i, p in stated_in("docs/a/b.md", "| CPU | 10 s <!-- req: a, cpu --> |\n\n- It runs\n  [soon](x.md). <!-- req: a, c -->", "docs")]
     [('a/cpu', 'CPU 10 s'), ('a/c', 'It runs soon.')]
+    >>> [p.text for _, p in stated_in("docs/a.md", "**Save** keeps 10. Then - it stops. <!-- req: a, b -->", "docs")]
+    ['**Save** keeps 10. Then - it stops.']
+    >>> [p.layer for _, p in stated_in("docs/a.md", "# A\n## Spec\n```\n# install\n```\nB. <!-- req: a, b -->", "docs")]
+    ['spec']
     """
     out = []
-    lines = text.splitlines()
+    lines, clean = text.splitlines(), prose(text).split("\n")
     for n, end, m in statements(path, text, docs_root):
         words = m[2]
         if not words:
-            words = " ".join(BULLET.sub("", STATED.sub("", x), 1).strip() for x in lines[n - 1 : end])
+            words = "\n".join(lines[n - 1 : end])
+            words = MARKER.sub("", words[b.end() :] if (b := BULLET.match(words)) else words)
             words = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", words)  # a link is relative to its own page
             words = " ".join(words.replace("|", " ").split())
-        layer, topic = place(path, lines, n, docs_root)
+        layer, topic = place(path, clean, n, docs_root)
         out.append((statement_id(m[1]), Statement(m[1].split(", "), words, layer, (path, n, end, f"doc L{n}" + (f"-{end}" if end > n else "")), topic)))
     return out
 
@@ -156,17 +204,7 @@ def untagged(path: str, text: str, tagged: set[int]) -> list[Span]:
     >>> untagged("a.test.ts", "test('a', f)\ndescribe('run', () => {\n  it('b', f)\n})\n\ntest('c', f)", {1})
     [('a.test.ts', 3, 3, 'run: b'), ('a.test.ts', 6, 6, 'c')]
     """
-    lines = text.splitlines()
-    out, group, depth = [], "", 0
-    for n, line in enumerate(lines, 1):
-        if not line.strip():
-            continue
-        pair = "\n".join(lines[n - 1 : n + 1])
-        if g := GROUP.match(pair):
-            group, depth = f"{g['name']}: " if g["name"] else "", indent(line)
-        elif n not in tagged and (name := test_name(pair)):
-            out.append((path, n, n, (group if indent(line) > depth else "") + name))
-    return out
+    return [(path, n, n, name) for n, name in tests_in(text.splitlines()) if n not in tagged]
 
 
 Cases = dict[tuple[str, "int | str"], list[str]]  # (path, line or pytest function) -> cases
@@ -217,7 +255,7 @@ def collected(text: str, top: str) -> Cases:
 
 def case_ids(cases: Cases, s: Span) -> list[str]:
     titles = cases.get((s[0], s[2]), [])
-    if titles and not s[3].endswith(titles[0].split(" > ")[-1]):  # else a plain test, listed under its own title
+    if len(titles) > 1 or titles and not s[3].endswith(titles[0].split(" > ")[-1]):  # else a plain test, listed under its own title
         return titles
     return cases.get((s[0], "test_" + s[3].replace(" ", "_")), [])
 
@@ -247,7 +285,7 @@ class View:
                 self.graph.add_edge(max(above, key=len), i)
         self.uncovered = {i: why for i in self.stated if (why := self.missing(i))}
         self.counts = {
-            "statements": len(self.stated), "tests": len({s for ss in self.tests.values() for s in ss}),
+            "statements": len(self.stated), "tests": len({(s[0], s[2]) for ss in self.tests.values() for s in ss if TEST_PATH.search(s[0])}),
             "untested": len(self.uncovered), "loose": len(loose),
         }
 
@@ -478,11 +516,15 @@ def main() -> None:
     sha = git("rev-parse", "HEAD").strip() if a.html else None
     if sha and not git("branch", "-r", "--contains", sha).strip():
         print(f"warning: {sha[:7]} is on no remote branch, so its links will 404 until it is pushed", file=sys.stderr)
+    mine = Path(top, "vmodel.md")
+    if a.md and not a.out and mine.is_file() and not mine.read_text(encoding="utf-8", errors="replace").startswith("# V-model view of"):
+        ap.error("vmodel.md exists and this script did not write it; pass --out to name another file")
     files = read_repo(top, sha)
     docs_root = a.docs_root.strip("/")
     found, loose = [], []
     stated: dict[str, Statement] = {}
     for path, text in files.items():
+        warn_malformed(path, text, docs_root)
         for i, p in stated_in(path, text, docs_root):
             if i in stated:  # the same tags, or tags that differ only by a space and a hyphen
                 was = stated[i].span
