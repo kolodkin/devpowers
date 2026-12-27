@@ -65,17 +65,15 @@ $tree_css/* Req diff: the tree of statements in place of the file list; the othe
 /* a statement's own lines of the diff, under it: the docs' and the tests', as the second dropdown says */
 .tree article>.own{grid-column:1/-1;margin-top:6px}.own table.diff{font-size:13px}
 [data-part=md] .own[data-k=test],[data-part=test] .own[data-k=md]{display:none}
-body:not(.req) :is(.tree,#part,.filters>div,.filters>label),body.req #files{display:none}
+body:not(.req) :is(.tree,#part,.filters,#disp .rq),body.req #files{display:none}
 .diff tr.hl td:last-child{box-shadow:inset 4px 0 var(--selbar);background-image:linear-gradient(var(--selbg),var(--selbg))}
 .prog button{font:inherit;color:var(--ink);padding:4px 14px;margin-left:12px;cursor:pointer;min-height:32px}
-@media(max-width:600px){.filters{gap:8px}.filters>div,.filters select{flex:1 1 140px}.band.tree{padding-inline:0}.tree section{border-radius:0;border-inline:0}main.band{padding-inline:0}#files ol,main section,.scroll{border-radius:0;border-inline:0}.diff td{padding:0 6px}main section{padding:12px 0}main section h2,.ft{padding-inline:12px}.diff td:first-child{padding-left:2px}}
+@media(max-width:600px){.filters{gap:8px}.filters>div{flex:1 1 140px}.band.tree{padding-inline:0}.tree section{border-radius:0;border-inline:0}main.band{padding-inline:0}#files ol,main section,.scroll{border-radius:0;border-inline:0}.diff td{padding:0 6px}main section{padding:12px 0}main section h2,.ft{padding-inline:12px}.diff td:first-child{padding-left:2px}}
 </style></head><body>
 $bar
 <header class="band" id="top"><h1>V-model diff of $pr</h1>
-<p class="lede">Docs and tests of <a href="$pr_url">$pr_title</a>, against $base: $statements statements in the changed files, $untested uncovered. Showing <span id="tc"></span>, <b class="pa" id="ta"></b> <b class="pd" id="td"></b>.</p>
-<div class="filters"><select id="view" aria-label="View"><option value="req">Req diff: by requirement</option><option value="md">MD diff: every Markdown file</option><option value="non">Non-req diff: docs and tests that name none</option></select>
-<select id="part" aria-label="Files of a requirement"><option value="md">MD only</option><option value="both">MD + tests</option><option value="test">Tests only</option></select>
-$filters</div>
+<p class="lede">Docs and tests of <a href="$pr_url">$pr_title</a>, against $base: $statements statements in the changed files, $untested uncovered. <span id="tc"></span>, <b class="pa" id="ta"></b> <b class="pd" id="td"></b>.</p>
+<div class="filters">$filters</div>
 <p class="prog" id="prog" aria-live="polite"></p></header>
 <div class="band tree" style="padding-block:0">$tree</div>
 <main class="band" style="padding-top:0"><nav id="files" aria-label="Files"><ol>$items</ol></nav>$sections</main>
@@ -118,7 +116,7 @@ function show(){const v=view.value,p=part.value,req=v==='req';document.body.clas
     const on=v==='md'?m:v==='non'?!q.length:(p==='both'||(p==='md')===m)&&has(q);
     s.hidden=!on;document.querySelector('li[data-f="'+s.id+'"]').hidden=!on;if(on){n++;a+=+s.dataset.add;d+=+s.dataset.del}}
   for(const t of document.querySelectorAll('main tr[data-req]'))t.classList.toggle('hl',req&&has(t.dataset.req.split(' ')));
-  tc.textContent=n+' files';ta.textContent='+'+a;td.textContent='−'+d}
+  tc.textContent=view.selectedOptions[0].text.split(':')[0]+(req?', '+part.selectedOptions[0].text:'')+': '+n+' files';ta.textContent='+'+a;td.textContent='−'+d}
 document.addEventListener('tree',show);view.onchange=part.onchange=()=>treeShow();
 // A statement's link lands on its row; a file of the other kind shows first, a Viewed one opens at its name.
 tree.addEventListener('click',e=>{const r=document.getElementById(e.target.closest('a[href^="#"]')?.hash.slice(1)),s=r?.closest('section');if(!s)return;

@@ -106,8 +106,9 @@ HTML only:
   count. A heading opens to its statements with none above them, whether
   they have two tags, three or more; such a statement's **n below** button
   opens the ones below it.
-- A sticky bar sets the text size, kept in the viewer's browser and shared
-  with the diff page; on a phone it is a popup under the **Aa** button.
+- A sticky bar's **Settings** menu holds **Only uncovered**, **Collapsed**
+  and the text size, which is kept in the viewer's browser and shared with
+  the diff page. The tag filter and the text search stay on the page.
 - The header of the group or section on screen stays at the top.
 - Links are fixed to the commit, so later pushes do not shift the lines; a
   private repo's need a GitHub login.

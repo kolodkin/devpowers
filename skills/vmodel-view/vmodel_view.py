@@ -347,21 +347,21 @@ def link(blob: str, span: Span) -> str:
 
 FILTERS = (
     '<div><input id="tag" list="tags" autocomplete="off" aria-label="Filter by tag" placeholder="Filter by tag"><datalist id="tags"></datalist><div id="chips" aria-live="polite"></div></div>\n'
-    '<div><input id="q" type="search" aria-label="Search text" placeholder="Search text: statement, test or file name"></div>\n'
-    '<label><input id="gap" type="checkbox"> Only uncovered</label>\n'
-    '<label><input id="fold" type="checkbox"> Collapsed</label>'
+    '<div><input id="q" type="search" aria-label="Search text" placeholder="Search text: statement, test or file name"></div>'
 )
+# the tree's settings, for the bar's menu
+TREE_SETTINGS = '<label class="tg rq"><input id="gap" type="checkbox"> Only uncovered</label><label class="tg rq"><input id="fold" type="checkbox"> Collapsed</label>'
 
 
 SIZES = "".join(f'<option value="{n}"{" selected" * (n == 13)}>Text {n} px</option>' for n in (10, 11, 12, 13, 14, 16, 18))
 
 
 def bar(title: str, more: str = "") -> str:
-    """The sticky bar of both pages: the title, then the text size and `more` settings, a popup on a phone."""
+    """The sticky bar of both pages: the title, and a Settings menu of `more`, the tree's settings and the text size."""
     return (
         f'<div class="bar" role="toolbar" aria-label="Display"><b>{title}</b>'
-        '<button id="dispb" type="button" aria-label="Display settings" aria-expanded="false">Aa</button>'
-        f'<div id="disp"><select id="fs" aria-label="Text size">{SIZES}</select>{more}</div></div>'
+        '<button id="dispb" type="button" aria-expanded="false">Settings</button>'
+        f'<div id="disp">{more}{TREE_SETTINGS}<select id="fs" aria-label="Text size">{SIZES}</select></div></div>'
     )
 
 

@@ -334,6 +334,13 @@ def counts(f: dict, new_label: str) -> str:
     return f'<span class="n">{new_label if f["new"] else ""}<b class="pa">+{f["add"]}</b> <b class="pd">−{f["del"]}</b></span>'
 
 
+# the page's own settings, for the bar's menu
+SETTINGS = (
+    '<select id="view" aria-label="View"><option value="req">Req diff: by requirement</option><option value="md">MD diff: every Markdown file</option><option value="non">Non-req diff: docs and tests that name none</option></select><select id="part" aria-label="Files of a requirement"><option value="md">MD only</option><option value="both">MD + tests</option><option value="test">Tests only</option></select>'
+    '<label class="tg"><input type="checkbox" id="wrap" checked> Wrap lines</label>'
+)
+
+
 def view_module():
     """The vmodel-view skill's script, loaded on first use: it imports this one."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vmodel-view"))
@@ -380,7 +387,7 @@ def page(files: list[dict], label: str, title: str, url: str, key: str, base: st
         for f in files
     )
     return string.Template(TEMPLATE.read_text(encoding="utf-8")).substitute(
-        vv.shared(), bar=vv.bar(f"V-model diff · {html.escape(label)}", '<label class="tg"><input type="checkbox" id="wrap" checked> Wrap lines</label>'), pr=html.escape(label), pr_title=html.escape(title), pr_url=html.escape(url), base=html.escape(base),
+        vv.shared(), bar=vv.bar(f"V-model diff · {html.escape(label)}", SETTINGS), pr=html.escape(label), pr_title=html.escape(title), pr_url=html.escape(url), base=html.escape(base),
         tree=tree, statements=len(shown & v.stated.keys()), untested=len(shown & v.uncovered.keys()),
         items=items, sections=sections, key=repr(key),
     )

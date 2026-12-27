@@ -1,19 +1,15 @@
 /* the bar, the statement tree and its filters, for the vmodel-view and vmodel-diff pages */
 .bar{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;padding:8px max(2vw,12px);background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border-bottom:1px solid var(--edge)}
 .bar b{flex:1;font-stretch:112%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#disp{display:flex;gap:10px;align-items:center}
 .bar select,.tg,#dispb{font:600 14px Archivo,system-ui,sans-serif;color:var(--ink);min-height:36px;padding:0 14px;background:var(--glass);border:1px solid var(--edge);border-radius:999px}
 .tg{display:inline-flex;align-items:center;gap:8px;cursor:pointer}.tg input{width:16px;height:16px;accent-color:var(--ink);margin:0}
-#dispb{display:none;cursor:pointer}
-/* a phone keeps the settings in a popup under the button */
-@media(max-width:600px){#dispb{display:block}#disp{display:none;position:absolute;top:calc(100% + 6px);right:max(2vw,12px);flex-direction:column;align-items:stretch;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 40px rgb(0 0 0/.3)}.bar.open #disp{display:flex}}
+#dispb{cursor:pointer}
+/* every setting sits in the menu under the button */
+#disp{display:none;position:absolute;top:calc(100% + 6px);right:max(2vw,12px);max-width:calc(100vw - 24px);flex-direction:column;align-items:stretch;gap:10px;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 40px rgb(0 0 0/.3)}.bar.open #disp{display:flex}
 /* the text size scales the tree: its sizes are in px, 13 px is as designed */
 .tree{zoom:var(--fz,1)}
 .filters{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:20px}.filters>div{flex:1 1 280px;max-width:420px}
-.filters label{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;cursor:pointer}
-.filters input,.filters select{font:inherit;color:var(--ink);background:var(--glass);border:1px solid var(--edge);border-radius:999px;min-height:44px;padding:0 18px;width:100%}
-.filters select{width:auto;max-width:100%;font-weight:600}
-.filters input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;padding:0;accent-color:var(--red)}
+.filters input{font:inherit;color:var(--ink);background:var(--glass);border:1px solid var(--edge);border-radius:999px;min-height:44px;padding:0 18px;width:100%}
 #chips{display:flex;flex-wrap:wrap;gap:8px}#chips:not(:empty){margin-top:10px}#chips button{font:600 14px Archivo,system-ui,sans-serif;color:var(--bg);background:var(--ink);border:0;border-radius:999px;min-height:36px;padding:0 14px;cursor:pointer}
 .tree section{background:var(--glass);border:1px solid var(--edge);border-radius:24px;margin-top:24px;padding:16px 20px}
 .tree p{margin:0;color:var(--mute)}.tree a{color:var(--link)}

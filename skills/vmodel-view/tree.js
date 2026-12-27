@@ -43,7 +43,7 @@ new ResizeObserver(()=>document.documentElement.style.setProperty('--bh',bar.off
 function disp(){const s=document.body.style;s.setProperty('--fs',fs.value+'px');s.setProperty('--fz',fs.value/13);if(wrap)document.body.classList.toggle('nowrap',!wrap.checked);
   try{localStorage.setItem(DK,JSON.stringify({...saved(),fs:fs.value,...wrap&&{wrap:wrap.checked}}))}catch(e){}}
 fs.onchange=disp;if(wrap)wrap.onchange=disp;disp();
-// on a phone the settings are a popup under the bar's button
+// the settings are a menu under the bar's button
 db.onclick=()=>db.ariaExpanded=bar.classList.toggle('open');
 addEventListener('click',e=>{if(!bar.contains(e.target)){bar.classList.remove('open');db.ariaExpanded=false}});
 }
