@@ -96,19 +96,19 @@ Links and tests:
   **Tests with no statement**, by file. Unit tests are there by design, since they
   carry no ID; an acceptance or system test there is missing its marker.
 
-HTML only:
+HTML only, all in the **Settings** menu:
 
 - The tag filter suggests the existing tags that contain what is typed; pick
   several to keep the rows that have them all.
 - The text search matches any text of a row; **Only uncovered** keeps the ✘
   statements.
-- **Collapsed** keeps only the headings of the first two tags, each with its
-  count. A heading opens to its statements with none above them, whether
-  they have two tags, three or more; such a statement's **n below** button
-  opens the ones below it.
-- A sticky bar's **Settings** menu holds **Only uncovered**, **Collapsed**
-  and the text size, which is kept in the viewer's browser and shared with
-  the diff page. The tag filter and the text search stay on the page.
+- **Collapsed** makes each statement with none above it one line, its tags
+  and its text, whether it has two tags, three or more, and folds those
+  below it (`+n`). A tap opens the line to the full row and the ones below
+  it; a tap on its tags closes it.
+- A sticky bar's **Settings** menu holds everything above, the filters
+  included, and the text size, which is kept in the viewer's browser and
+  shared with the diff page. A dot on the button says a filter is at work.
 - The header of the group or section on screen stays at the top.
 - Links are fixed to the commit, so later pushes do not shift the lines; a
   private repo's need a GitHub login.

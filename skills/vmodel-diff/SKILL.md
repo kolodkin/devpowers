@@ -74,7 +74,7 @@ the publishing session wakes with the artifact and the thread.
 ## How the page behaves
 
 - The header is the view page's: a title, one line of counts naming the
-  view, then the tag filter and the text search. A dropdown in **Settings**
+  view. A dropdown in **Settings**
   picks the view; each shows whole file diffs:
   - **Req diff** (the default when a changed file names a requirement): the
     `devpowers:vmodel-view` tree, in place of the file list, of the
@@ -98,7 +98,7 @@ the publishing session wakes with the artifact and the thread.
   - **Non-req diff**: docs and tests that name no requirement.
 - A deleted file counts as naming no requirement.
 - A sticky header's **Settings** menu holds the view dropdowns, the tree's
-  **Only uncovered** and **Collapsed**, the text size, of the diffs and the tree, and **Wrap lines** (off: long
+  filters, **Only uncovered** and **Collapsed**, the text size, of the diffs and the tree, and **Wrap lines** (off: long
   lines scroll sideways), kept in the viewer's browser across PRs. Each
   file's name sticks under it while that file's diff scrolls past.
 - MD and Non-req diff open with a file list (the docs by topic, a topic's

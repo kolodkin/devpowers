@@ -357,17 +357,17 @@ SIZES = "".join(f'<option value="{n}"{" selected" * (n == 13)}>Text {n} px</opti
 
 
 def bar(title: str, more: str = "") -> str:
-    """The sticky bar of both pages: the title, and a Settings menu of `more`, the tree's settings and the text size."""
+    """The sticky bar of both pages: the title, and a Settings menu of `more`, the tree's filters and settings, and the text size."""
     return (
         f'<div class="bar" role="toolbar" aria-label="Display"><b>{title}</b>'
         '<button id="dispb" type="button" aria-expanded="false">Settings</button>'
-        f'<div id="disp">{more}{TREE_SETTINGS}<select id="fs" aria-label="Text size">{SIZES}</select></div></div>'
+        f'<div id="disp">{more}<div class="filters">{FILTERS}</div>{TREE_SETTINGS}<select id="fs" aria-label="Text size">{SIZES}</select></div></div>'
     )
 
 
 def shared() -> dict[str, str]:
-    """What the vmodel-diff page takes as it is: the tree's filters, CSS and JS, for its template to place."""
-    return {"filters": FILTERS, "tree_css": TEMPLATE.with_name("tree.css").read_text(encoding="utf-8"), "tree_js": TEMPLATE.with_name("tree.js").read_text(encoding="utf-8")}
+    """What the vmodel-diff page takes as it is: the tree's CSS and JS, for its template to place."""
+    return {"tree_css": TEMPLATE.with_name("tree.css").read_text(encoding="utf-8"), "tree_js": TEMPLATE.with_name("tree.js").read_text(encoding="utf-8")}
 
 
 def tree_html(v: View, cases: Cases, to: Callable[[Span], str], shown: set[str] | None = None, flags: Callable[[str], str] = lambda i: "") -> str:
