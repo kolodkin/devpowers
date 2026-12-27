@@ -81,6 +81,9 @@ the publishing session wakes with the artifact and the thread.
     repo's tests. Below it, the diffs of the files naming a statement left in
     the tree, those statements highlighted: a doc's over the bullet,
     paragraph or table row its marker sits in, a test's on the marker line.
+    - Under a statement sit its own lines of the diff, once one of them
+      changed: a doc's block, a test's marker line. A comment made there is
+      the one on that row of the file's diff.
     - A second dropdown picks the files: **MD only** (the default), **MD +
       tests** or **Tests only**; the tree keeps the statements with such a
       file in the diff.

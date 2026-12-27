@@ -68,12 +68,15 @@ li.done::before{content:"✓";color:var(--grn);font-weight:800;margin-right:8px}
 $tree_css/* Req diff: the tree of statements in place of the file list; the other views: no tree, and none of its filters */
 /* the text size scales the tree with the diff: its sizes are in px, 13 px is as designed */
 .tree{zoom:var(--fz,1)}
+/* a statement's own lines of the diff, under it: the docs' and the tests', as the second dropdown says */
+.tree article>.own{grid-column:1/-1;margin-top:6px}.own table.diff{font-size:13px}
+[data-part=md] .own[data-k=test],[data-part=test] .own[data-k=md]{display:none}
 body:not(.req) :is(.tree,#part,.filters>div,.filters>label),body.req #files{display:none}
 .diff tr.hl td:last-child{box-shadow:inset 4px 0 var(--selbar);background-image:linear-gradient(var(--selbg),var(--selbg))}
 .prog button{font:inherit;color:var(--ink);padding:4px 14px;margin-left:12px;cursor:pointer;min-height:32px}
 @media(max-width:600px){.bar b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.filters{gap:8px}.filters>div,.filters select{flex:1 1 140px}.band.tree{padding-inline:0}.tree section{border-radius:0;border-inline:0}main.band{padding-inline:0}#files ol,main section,.scroll{border-radius:0;border-inline:0}.diff td{padding:0 6px}main section{padding:12px 0}main section h2,.ft{padding-inline:12px}.diff td:first-child{padding-left:2px}}
 </style></head><body>
-<div class="bar" role="toolbar" aria-label="Display"><b>V-model diff · $pr</b><select id="fs" aria-label="Text size"><option value="11">Text 11 px</option><option value="12">Text 12 px</option><option value="13" selected>Text 13 px</option><option value="14">Text 14 px</option><option value="16">Text 16 px</option><option value="18">Text 18 px</option></select><label class="tg"><input type="checkbox" id="wrap" checked> Wrap lines</label></div>
+<div class="bar" role="toolbar" aria-label="Display"><b>V-model diff · $pr</b><select id="fs" aria-label="Text size"><option value="10">Text 10 px</option><option value="11">Text 11 px</option><option value="12">Text 12 px</option><option value="13" selected>Text 13 px</option><option value="14">Text 14 px</option><option value="16">Text 16 px</option><option value="18">Text 18 px</option></select><label class="tg"><input type="checkbox" id="wrap" checked> Wrap lines</label></div>
 <header class="band" id="top"><h1>V-model diff of $pr</h1>
 <p class="lede">Docs and tests of <a href="$pr_url">$pr_title</a>, against $base: $statements statements in the changed files, $untested uncovered. Showing <span id="tc"></span>, <b class="pa" id="ta"></b> <b class="pd" id="td"></b>.</p>
 <div class="filters"><select id="view" aria-label="View"><option value="req">Req diff: by requirement</option><option value="md">MD diff: every Markdown file</option><option value="non">Non-req diff: docs and tests that name none</option></select>
@@ -114,12 +117,21 @@ fs.onchange=wrap.onchange=disp;disp();
 const view=document.getElementById('view'),part=document.getElementById('part'),tree=document.querySelector('.tree');
 if(!tree.querySelector('article'))view.value='md';
 self.treeKeep=r=>part.value==='both'||part.value in r.dataset;
-function show(){const v=view.value,p=part.value,req=v==='req';document.body.classList.toggle('req',req);let n=0,a=0,d=0;
+// Each statement shows its own lines of the diff, once one of them changed: copies that stand for their rows below.
+const mine={};for(const t of document.querySelectorAll('main tr[data-req]'))for(const i of t.dataset.req.split(' '))(mine[i]||=[]).push(t);
+for(const r of tree.querySelectorAll('article[data-id]'))for(const k of['md','test']){
+  const rows=(mine[r.dataset.id]||[]).filter(t=>(t.closest('section').dataset.md==='1')===(k==='md'));if(!rows.some(t=>t.className))continue;
+  const tb=document.createElement('table'),d=document.createElement('div');let at;tb.className='diff';d.className='scroll own';d.dataset.k=k;
+  for(const t of rows){const s=t.closest('section');
+    if(s!==at){at=s;tb.insertRow().innerHTML='<td colspan="3"></td>';tb.rows[tb.rows.length-1].className='h';tb.rows[tb.rows.length-1].cells[0].textContent=s.querySelector('h2 span').textContent}
+    const c=t.cloneNode(true);c.dataset.row=t.id;c.removeAttribute('id');tb.append(c)}
+  d.append(tb);r.append(d)}
+function show(){const v=view.value,p=part.value,req=v==='req';document.body.classList.toggle('req',req);document.body.dataset.part=p;let n=0,a=0,d=0;
   const ids=new Set([...tree.querySelectorAll('article[data-id]:not([hidden])')].map(r=>r.dataset.id)),has=q=>q.some(i=>ids.has(i));
   for(const s of document.querySelectorAll('main section')){const m=s.dataset.md==='1',q=s.dataset.reqs?s.dataset.reqs.split(' '):[];
     const on=v==='md'?m:v==='non'?!q.length:(p==='both'||(p==='md')===m)&&has(q);
     s.hidden=!on;document.querySelector('li[data-f="'+s.id+'"]').hidden=!on;if(on){n++;a+=+s.dataset.add;d+=+s.dataset.del}}
-  for(const t of document.querySelectorAll('tr[data-req]'))t.classList.toggle('hl',req&&has(t.dataset.req.split(' ')));
+  for(const t of document.querySelectorAll('main tr[data-req]'))t.classList.toggle('hl',req&&has(t.dataset.req.split(' ')));
   tc.textContent=n+' files';ta.textContent='+'+a;td.textContent='−'+d}
 document.addEventListener('tree',show);view.onchange=part.onchange=()=>treeShow();
 // A statement's link lands on its row; a file of the other kind shows first, a Viewed one opens at its name.
@@ -132,16 +144,18 @@ tree.addEventListener('click',e=>{const r=document.getElementById(e.target.close
 if(window.claude)claude.use('comments').then(async c=>{if(!c)return;document.body.classList.add('can-comment');
   let sel=null,ca=null,list=[];const pick=r=>{sel?.classList.remove('sel');sel=r;r?.classList.add('sel')};
   const find=a=>{try{return document.querySelector(a)}catch{return null}};
+  // a row's copy in the tree: the comment is the row's, the pin sits on the copy while it shows
+  const real=r=>r.dataset.row?document.getElementById(r.dataset.row):r,seen=r=>r&&([...document.querySelectorAll('tr[data-row="'+r.id+'"]')].find(c=>c.offsetParent)||r);
   // pins sit on the line numbers, not over the text
   const pt=el=>{const b=el?.getBoundingClientRect();return b&&b.height?{x:b.left+scrollX+12,y:b.top+scrollY+b.height/2}:null};
-  const place=()=>{if(!ca)return;const m={};for(const t of list)m[t.id]=pt(find(t.anchor));ca.placed(m)};
+  const place=()=>{if(!ca)return;const m={};for(const t of list)m[t.id]=pt(seen(find(t.anchor)));ca.placed(m)};
   try{ca=await c.customAnchors({mode(){},threads(l){list=l;place()},composing(o){if(!o)pick(null)},
-    reveal(id){find(list.find(t=>t.id===id)?.anchor)?.scrollIntoView({block:'center'})}})}catch{}
+    reveal(id){seen(find(list.find(t=>t.id===id)?.anchor))?.scrollIntoView({block:'center'})}})}catch{}
   new ResizeObserver(place).observe(document.body);
   // a diff scrolled sideways moves its line numbers, and the pins with them
   addEventListener('scroll',e=>{if(e.target!==document)place()},true);
   const label=r=>r.closest('section').querySelector('h2 span').textContent+', '+r.querySelector('.cm').ariaLabel.replace('Comment on ','');
-  const open=async r=>{if(!ca)return c.openComposer({element:r});const [a]=ca.domAnchor(r),o={label:label(r)};
+  const open=async r=>{if(!ca)return c.openComposer({element:real(r)});const [a]=ca.domAnchor(real(r)),o={label:label(real(r))};
     // compose over an open composer closes it first: call again to place
     const x=await ca.compose(a,pt(r),o);return x.opened?x:ca.compose(a,pt(r),o)};
   document.addEventListener('click',e=>{const r=e.target.closest('td:nth-child(-n+2)')?.closest('tr[data-comment-target]');
