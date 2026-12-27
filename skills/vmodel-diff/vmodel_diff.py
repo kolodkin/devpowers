@@ -380,7 +380,7 @@ def page(files: list[dict], label: str, title: str, url: str, key: str, base: st
         for f in files
     )
     return string.Template(TEMPLATE.read_text(encoding="utf-8")).substitute(
-        vv.shared(), pr=html.escape(label), pr_title=html.escape(title), pr_url=html.escape(url), base=html.escape(base),
+        vv.shared(), bar=vv.bar(f"V-model diff · {html.escape(label)}", '<label class="tg"><input type="checkbox" id="wrap" checked> Wrap lines</label>'), pr=html.escape(label), pr_title=html.escape(title), pr_url=html.escape(url), base=html.escape(base),
         tree=tree, statements=len(shown & v.stated.keys()), untested=len(shown & v.uncovered.keys()),
         items=items, sections=sections, key=repr(key),
     )

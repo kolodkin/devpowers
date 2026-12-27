@@ -11,14 +11,16 @@
 --blob1:light-dark(#9ec5ff,#1d3f8a);--blob2:light-dark(#ffc2e2,#6b1f55)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;padding:clamp(20px,3vw,48px) max(2vw,12px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif}
+.band{padding:clamp(20px,3vw,48px) max(2vw,12px)}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(60vmax 60vmax at 8% 0%,var(--blob1),transparent 60%),radial-gradient(50vmax 50vmax at 100% 20%,var(--blob2),transparent 60%)}
 h1{font-size:clamp(32px,5vw,52px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0 0 12px;overflow-wrap:anywhere}
 p{margin:0;color:var(--mute)}a{color:var(--link)}
 $tree_css[hidden]{display:none!important}
 </style></head><body>
-<header><h1>V-model view of $repo</h1>
+$bar
+<div class="band"><header><h1>V-model view of $repo</h1>
 <p>$statements statements and $tests tests on $ref at <a href="$commit_url" target="_blank" rel="noopener">$sha</a>: $untested uncovered, and $loose tests with no statement. Each link opens the source on GitHub with the lines highlighted.</p>
 <div class="filters">$filters</div></header>
-<main class="tree">$body</main>
+<main class="tree">$body</main></div>
 <script>$tree_js</script></body></html>

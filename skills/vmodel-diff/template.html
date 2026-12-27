@@ -14,15 +14,11 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(60vmax 60vmax at 8% 0%,var(--blob1),transparent 60%),radial-gradient(50vmax 50vmax at 100% 20%,var(--blob2),transparent 60%),radial-gradient(60vmax 60vmax at 40% 110%,var(--blob3),transparent 60%)}
-#files ol,main section,.vw,.prog button,.bar,.bar select,.tg{background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border:1px solid var(--edge);box-shadow:0 10px 40px var(--shadow),inset 0 1px 0 var(--edge);border-radius:24px}
-.vw,.prog button,.bar select,.tg{border-radius:999px;box-shadow:0 4px 16px var(--shadow),inset 0 1px 0 var(--edge)}
+#files ol,main section,.vw,.prog button{background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border:1px solid var(--edge);box-shadow:0 10px 40px var(--shadow),inset 0 1px 0 var(--edge);border-radius:24px}
+.vw,.prog button{border-radius:999px;box-shadow:0 4px 16px var(--shadow),inset 0 1px 0 var(--edge)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
 html{scroll-padding-top:72px}
 .band{padding:clamp(20px,3vw,48px) max(2vw,12px)}
-.bar{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px max(2vw,12px);border-radius:0!important;border-width:0 0 1px}
-.bar b{flex:1;font-stretch:112%}
-.bar select,.tg{font:inherit;font-size:14px;font-weight:600;color:var(--ink);min-height:36px;padding:0 14px}
-.tg{display:inline-flex;align-items:center;gap:8px;cursor:pointer}.tg input{width:16px;height:16px;accent-color:var(--grn);margin:0}
 .nowrap .diff td{white-space:pre;overflow-wrap:normal}.nowrap table.diff{width:max-content;min-width:100%}
 h1{font-size:clamp(32px,5vw,52px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0 0 12px;text-wrap:balance}
 .lede{margin:0;color:var(--mute)}
@@ -66,17 +62,15 @@ li.done::before{content:"✓";color:var(--grn);font-weight:800;margin-right:8px}
 .diff tr.sel td{background-image:linear-gradient(var(--selbg),var(--selbg))}.diff tr.sel td:first-child{box-shadow:inset 3px 0 var(--selbar)}
 [hidden]{display:none!important}
 $tree_css/* Req diff: the tree of statements in place of the file list; the other views: no tree, and none of its filters */
-/* the text size scales the tree with the diff: its sizes are in px, 13 px is as designed */
-.tree{zoom:var(--fz,1)}
 /* a statement's own lines of the diff, under it: the docs' and the tests', as the second dropdown says */
 .tree article>.own{grid-column:1/-1;margin-top:6px}.own table.diff{font-size:13px}
 [data-part=md] .own[data-k=test],[data-part=test] .own[data-k=md]{display:none}
 body:not(.req) :is(.tree,#part,.filters>div,.filters>label),body.req #files{display:none}
 .diff tr.hl td:last-child{box-shadow:inset 4px 0 var(--selbar);background-image:linear-gradient(var(--selbg),var(--selbg))}
 .prog button{font:inherit;color:var(--ink);padding:4px 14px;margin-left:12px;cursor:pointer;min-height:32px}
-@media(max-width:600px){.bar b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.filters{gap:8px}.filters>div,.filters select{flex:1 1 140px}.band.tree{padding-inline:0}.tree section{border-radius:0;border-inline:0}main.band{padding-inline:0}#files ol,main section,.scroll{border-radius:0;border-inline:0}.diff td{padding:0 6px}main section{padding:12px 0}main section h2,.ft{padding-inline:12px}.diff td:first-child{padding-left:2px}}
+@media(max-width:600px){.filters{gap:8px}.filters>div,.filters select{flex:1 1 140px}.band.tree{padding-inline:0}.tree section{border-radius:0;border-inline:0}main.band{padding-inline:0}#files ol,main section,.scroll{border-radius:0;border-inline:0}.diff td{padding:0 6px}main section{padding:12px 0}main section h2,.ft{padding-inline:12px}.diff td:first-child{padding-left:2px}}
 </style></head><body>
-<div class="bar" role="toolbar" aria-label="Display"><b>V-model diff · $pr</b><select id="fs" aria-label="Text size"><option value="10">Text 10 px</option><option value="11">Text 11 px</option><option value="12">Text 12 px</option><option value="13" selected>Text 13 px</option><option value="14">Text 14 px</option><option value="16">Text 16 px</option><option value="18">Text 18 px</option></select><label class="tg"><input type="checkbox" id="wrap" checked> Wrap lines</label></div>
+$bar
 <header class="band" id="top"><h1>V-model diff of $pr</h1>
 <p class="lede">Docs and tests of <a href="$pr_url">$pr_title</a>, against $base: $statements statements in the changed files, $untested uncovered. Showing <span id="tc"></span>, <b class="pa" id="ta"></b> <b class="pd" id="td"></b>.</p>
 <div class="filters"><select id="view" aria-label="View"><option value="req">Req diff: by requirement</option><option value="md">MD diff: every Markdown file</option><option value="non">Non-req diff: docs and tests that name none</option></select>
@@ -105,14 +99,6 @@ for(const b of boxes)b.addEventListener('change',()=>{
   if(b.checked)document.getElementById(b.dataset.f).scrollIntoView({block:'start'});
 });
 paint();
-// The bar wraps on narrow screens: file headers stick just below it.
-const bar=document.querySelector('.bar');new ResizeObserver(()=>document.documentElement.style.setProperty('--bh',bar.offsetHeight+'px')).observe(bar);
-// Display settings: one key for every PR's page.
-const fs=document.getElementById('fs'),wrap=document.getElementById('wrap'),DK='vmodel-diff:display';
-try{const d=JSON.parse(localStorage.getItem(DK)||'{}');if(d.fs)fs.value=d.fs;if(!fs.value)fs.value='13';if(d.wrap===false)wrap.checked=false}catch(e){}
-function disp(){document.body.style.setProperty('--fs',fs.value+'px');document.body.style.setProperty('--fz',fs.value/13);document.body.classList.toggle('nowrap',!wrap.checked);
-  try{localStorage.setItem(DK,JSON.stringify({fs:fs.value,wrap:wrap.checked}))}catch(e){}}
-fs.onchange=wrap.onchange=disp;disp();
 // The view filters whole files. Req diff shows the files of the statements left in the tree, their docs, tests or both, and highlights those statements.
 const view=document.getElementById('view'),part=document.getElementById('part'),tree=document.querySelector('.tree');
 if(!tree.querySelector('article'))view.value='md';
@@ -127,7 +113,7 @@ for(const r of tree.querySelectorAll('article[data-id]'))for(const k of['md','te
     const c=t.cloneNode(true);c.dataset.row=t.id;c.removeAttribute('id');tb.append(c)}
   d.append(tb);r.append(d)}
 function show(){const v=view.value,p=part.value,req=v==='req';document.body.classList.toggle('req',req);document.body.dataset.part=p;let n=0,a=0,d=0;
-  const ids=new Set([...tree.querySelectorAll('article[data-id]:not([hidden])')].map(r=>r.dataset.id)),has=q=>q.some(i=>ids.has(i));
+  const ids=new Set([...tree.querySelectorAll('article[data-id][data-on]')].map(r=>r.dataset.id)),has=q=>q.some(i=>ids.has(i));
   for(const s of document.querySelectorAll('main section')){const m=s.dataset.md==='1',q=s.dataset.reqs?s.dataset.reqs.split(' '):[];
     const on=v==='md'?m:v==='non'?!q.length:(p==='both'||(p==='md')===m)&&has(q);
     s.hidden=!on;document.querySelector('li[data-f="'+s.id+'"]').hidden=!on;if(on){n++;a+=+s.dataset.add;d+=+s.dataset.del}}

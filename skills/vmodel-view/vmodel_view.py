@@ -348,8 +348,21 @@ def link(blob: str, span: Span) -> str:
 FILTERS = (
     '<div><input id="tag" list="tags" autocomplete="off" aria-label="Filter by tag" placeholder="Filter by tag"><datalist id="tags"></datalist><div id="chips" aria-live="polite"></div></div>\n'
     '<div><input id="q" type="search" aria-label="Search text" placeholder="Search text: statement, test or file name"></div>\n'
-    '<label><input id="gap" type="checkbox"> Only uncovered</label>'
+    '<label><input id="gap" type="checkbox"> Only uncovered</label>\n'
+    '<label><input id="fold" type="checkbox"> Collapsed</label>'
 )
+
+
+SIZES = "".join(f'<option value="{n}"{" selected" * (n == 13)}>Text {n} px</option>' for n in (10, 11, 12, 13, 14, 16, 18))
+
+
+def bar(title: str, more: str = "") -> str:
+    """The sticky bar of both pages: the title, then the text size and `more` settings, a popup on a phone."""
+    return (
+        f'<div class="bar" role="toolbar" aria-label="Display"><b>{title}</b>'
+        '<button id="dispb" type="button" aria-label="Display settings" aria-expanded="false">Aa</button>'
+        f'<div id="disp"><select id="fs" aria-label="Text size">{SIZES}</select>{more}</div></div>'
+    )
 
 
 def shared() -> dict[str, str]:
@@ -417,7 +430,7 @@ def tree_html(v: View, cases: Cases, to: Callable[[Span], str], shown: set[str] 
 def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
     blob = f"{repo_url.rstrip('/')}/blob/{sha}/"
     return string.Template(TEMPLATE.read_text(encoding="utf-8")).substitute(
-        v.counts | shared(), repo=html.escape(repo_url.rstrip("/").rsplit("/", 1)[-1]), ref=html.escape(ref), sha=sha[:7],
+        v.counts | shared(), bar=bar(f"V-model view · {html.escape(repo_url.rstrip('/').rsplit('/', 1)[-1])}"), repo=html.escape(repo_url.rstrip("/").rsplit("/", 1)[-1]), ref=html.escape(ref), sha=sha[:7],
         commit_url=html.escape(f"{repo_url.rstrip('/')}/commit/{sha}"),
         body=tree_html(v, cases, lambda s: link(blob, s)) or "<p>No req: markers found.</p>",
     )
