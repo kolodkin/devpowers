@@ -7,7 +7,7 @@ for(const r of rows){if(!r.dataset.id)continue;
   if(top&&r.parentNode===top.parentNode&&r.dataset.id.startsWith(top.dataset.id+'/'))upOf.set(r,top);else top=r}
 const tops=rows.filter(r=>!upOf.has(r)),below=new Map();for(const t of upOf.values())below.set(t,(below.get(t)||0)+1);
 for(const r of tops){const c=r.querySelector('code');if(below.has(r))c.dataset.below=below.get(r);c.onkeydown=e=>{if(e.key==='Enter')c.click()};
-  r.addEventListener('click',e=>{if(!fold.checked||e.target.closest('a,button,summary,.own'))return;
+  r.addEventListener('click',e=>{if(!fold.checked)return;
     if(!open.has(r))open.add(r);else if(e.target.closest('code'))open.delete(r);else return;show()})}
 // every picked tag, plus the text; what is typed for a tag only narrows the tags to pick from
 function show(){const t=q.value.trim().toLowerCase(),x=tag.value.trim().toLowerCase(),left=new Set();

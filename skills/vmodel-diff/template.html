@@ -65,7 +65,7 @@ $tree_css/* Req diff: the tree of statements in place of the file list; the othe
 /* a statement's own lines of the diff, under it: the docs' and the tests', as the second dropdown says */
 .tree article>.own{grid-column:1/-1;margin-top:6px}.own table.diff{font-size:13px}
 [data-part=md] .own[data-k=test],[data-part=test] .own[data-k=md]{display:none}
-body:not(.req) :is(.tree,#part,.filters,#disp .rq),body.req #files{display:none}
+body:not(.req) :is(.tree,#part,.filters),body.req #files{display:none}
 .diff tr.hl td:last-child{box-shadow:inset 4px 0 var(--selbar);background-image:linear-gradient(var(--selbg),var(--selbg))}
 .prog button{font:inherit;color:var(--ink);padding:4px 14px;margin-left:12px;cursor:pointer;min-height:32px}
 @media(max-width:600px){.band.tree{padding-inline:0}.tree section{border-radius:0;border-inline:0}main.band{padding-inline:0}#files ol,main section,.scroll{border-radius:0;border-inline:0}.diff td{padding:0 6px}main section{padding:12px 0}main section h2,.ft{padding-inline:12px}.diff td:first-child{padding-left:2px}}
@@ -102,20 +102,21 @@ if(!tree.querySelector('article'))view.value='md';
 if(!tree.querySelector('article[data-md]'))part.value='both';  // no changed doc states one: MD only would show nothing
 self.treeKeep=r=>part.value==='both'||part.value in r.dataset;
 // Each statement shows its own lines of the diff, once one of them changed: copies that stand for their rows below.
-const mine={};for(const t of document.querySelectorAll('main tr[data-req]'))for(const i of t.dataset.req.split(' '))(mine[i]||=[]).push(t);
+const named=[...document.querySelectorAll('main tr[data-req]')].map(t=>[t,t.dataset.req.split(' ')]),mine={};for(const [t,ids] of named)for(const i of ids)(mine[i]||=[]).push(t);
+const secs=[...document.querySelectorAll('main section')].map(s=>[s,document.querySelector('li[data-f="'+s.id+'"]'),s.dataset.reqs?s.dataset.reqs.split(' '):[]]);
 for(const r of tree.querySelectorAll('article[data-id]'))for(const k of['md','test']){
   const rows=(mine[r.dataset.id]||[]).filter(t=>(t.closest('section').dataset.md==='1')===(k==='md'));if(!rows.some(t=>t.className))continue;
   const tb=document.createElement('table'),d=document.createElement('div');let at;tb.className='diff';d.className='scroll own';d.dataset.k=k;
   for(const t of rows){const s=t.closest('section');
-    if(s!==at){at=s;tb.insertRow().innerHTML='<td colspan="3"></td>';tb.rows[tb.rows.length-1].className='h';tb.rows[tb.rows.length-1].cells[0].textContent=s.querySelector('h2 span').textContent}
+    if(s!==at){at=s;const h=tb.insertRow(),c=h.insertCell();h.className='h';h.dataset.uncommentable='';c.colSpan=3;c.textContent=s.querySelector('h2 span').textContent}
     const c=t.cloneNode(true);c.dataset.row=t.id;c.removeAttribute('id');tb.append(c)}
   d.append(tb);r.append(d)}
 function show(){const v=view.value,p=part.value,req=v==='req';document.body.classList.toggle('req',req);document.body.dataset.part=p;let n=0,a=0,d=0;
   const ids=new Set([...tree.querySelectorAll('article[data-id][data-on]')].map(r=>r.dataset.id)),has=q=>q.some(i=>ids.has(i));
-  for(const s of document.querySelectorAll('main section')){const m=s.dataset.md==='1',q=s.dataset.reqs?s.dataset.reqs.split(' '):[];
+  for(const [s,li,q] of secs){const m=s.dataset.md==='1';
     const on=v==='md'?m:v==='non'?!q.length:(p==='both'||(p==='md')===m)&&has(q);
-    s.hidden=!on;document.querySelector('li[data-f="'+s.id+'"]').hidden=!on;if(on){n++;a+=+s.dataset.add;d+=+s.dataset.del}}
-  for(const t of document.querySelectorAll('main tr[data-req]'))t.classList.toggle('hl',req&&has(t.dataset.req.split(' ')));
+    s.hidden=!on;li.hidden=!on;if(on){n++;a+=+s.dataset.add;d+=+s.dataset.del}}
+  for(const [t,q] of named)t.classList.toggle('hl',req&&has(q));
   tc.textContent=view.selectedOptions[0].text.split(':')[0]+(req?', '+part.selectedOptions[0].text:'')+': '+n+' files';ta.textContent='+'+a;td.textContent='−'+d}
 document.addEventListener('tree',show);view.onchange=part.onchange=()=>treeShow();
 // A statement's link lands on its row; a file of the other kind shows first, a Viewed one opens at its name.

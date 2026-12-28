@@ -348,9 +348,8 @@ def link(blob: str, span: Span) -> str:
 FILTERS = (
     '<div><input id="tag" type="search" autocomplete="off" aria-label="Search tags" placeholder="Search tags"><div id="chips" aria-live="polite"></div><div id="tags" role="group" aria-label="Tags to pick"></div></div>\n'
     '<div><input id="q" type="search" aria-label="Search text" placeholder="Search text: statement, test or file name"></div>'
+    '<label class="tg"><input id="gap" type="checkbox"> Only uncovered</label><label class="tg"><input id="fold" type="checkbox"> Collapsed</label>'
 )
-# the tree's settings, for the bar's menu
-TREE_SETTINGS = '<label class="tg rq"><input id="gap" type="checkbox"> Only uncovered</label><label class="tg rq"><input id="fold" type="checkbox"> Collapsed</label>'
 
 
 SIZES = "".join(f'<option value="{n}"{" selected" * (n == 13)}>Text {n} px</option>' for n in (10, 11, 12, 13, 14, 16, 18))
@@ -361,7 +360,7 @@ def bar(title: str, more: str = "") -> str:
     return (
         f'<div class="bar" role="toolbar" aria-label="Display"><b>{title}</b>'
         '<button id="dispb" type="button" aria-expanded="false">Settings</button>'
-        f'<div id="disp">{more}<div class="filters">{FILTERS}</div>{TREE_SETTINGS}<select id="fs" aria-label="Text size">{SIZES}</select></div></div>'
+        f'<div id="disp">{more}<div class="filters">{FILTERS}</div><select id="fs" aria-label="Text size">{SIZES}</select></div></div>'
     )
 
 
@@ -370,12 +369,13 @@ def shared() -> dict[str, str]:
     return {"tree_css": TEMPLATE.with_name("tree.css").read_text(encoding="utf-8"), "tree_js": TEMPLATE.with_name("tree.js").read_text(encoding="utf-8")}
 
 
-def tree_html(v: View, cases: Cases, to: Callable[[Span], str], shown: set[str] | None = None, flags: Callable[[str], str] = lambda i: "") -> str:
+def tree_html(v: View, cases: Cases, to: Callable[[Span], str], shown: dict[str, str] | None = None) -> str:
     """The statements and their tests as HTML, for this page and the vmodel-diff one.
 
-    `to` links a span. `shown` keeps only those IDs, and leaves out the tests with no statement; `flags` gives an
-    ID's row more attributes.
+    `to` links a span. `shown` keeps only its IDs, each with more attributes for its row, and leaves out the tests
+    with no statement.
     """
+    flags = (shown or {}).get
     keep = [r for r in v.tree() if shown is None or r[1] in shown]
     orphans = [i for i in v.orphans if shown is None or i in shown]
 
@@ -399,7 +399,7 @@ def tree_html(v: View, cases: Cases, to: Callable[[Span], str], shown: set[str] 
             else:
                 note = "" if i in v.tests else "<small>covered by the statements below</small>"
             return (
-                f'<article style="--in:{depth * 22}px" data-id="{html.escape(i)}" data-tags="{html.escape(",".join(p.tags))}"{" data-gap" if gap else ""}{flags(i)}>'
+                f'<article style="--in:{depth * 22}px" data-id="{html.escape(i)}" data-tags="{html.escape(",".join(p.tags))}"{" data-gap" if gap else ""}{flags(i, "")}>'
                 f'<div><code>{MARKS[bool(gap)]} {html.escape(", ".join(p.tags))}</code>{inline(p.text)}<br>'
                 f'<small>{p.layer}</small> {to(p.span)}{" <small>· no parent statement</small>" * orphan}</div>'
                 f"<div>{tests_of(i)}{note}</div></article>"
@@ -417,7 +417,7 @@ def tree_html(v: View, cases: Cases, to: Callable[[Span], str], shown: set[str] 
         ) + "</section>"
     if orphans:
         body += f'<section><h2>{ORPHANS} <small>{len(orphans)}</small></h2>' + "".join(
-            f'<article data-id="{html.escape(i)}" data-tags="{html.escape(i.replace("/", ","))}"{flags(i)}><div><code>{html.escape(i.replace("/", ", "))}</code></div><div>{tests_of(i)}</div></article>'
+            f'<article data-id="{html.escape(i)}" data-tags="{html.escape(i.replace("/", ","))}"{flags(i, "")}><div><code>{html.escape(i.replace("/", ", "))}</code></div><div>{tests_of(i)}</div></article>'
             for i in orphans
         ) + "</section>"
     if v.loose and shown is None:
@@ -428,10 +428,11 @@ def tree_html(v: View, cases: Cases, to: Callable[[Span], str], shown: set[str] 
 
 
 def page(v: View, cases: Cases, repo_url: str, ref: str, sha: str) -> str:
-    blob = f"{repo_url.rstrip('/')}/blob/{sha}/"
+    url = repo_url.rstrip("/")
+    blob, repo = f"{url}/blob/{sha}/", html.escape(url.rsplit("/", 1)[-1])
     return string.Template(TEMPLATE.read_text(encoding="utf-8")).substitute(
-        v.counts | shared(), bar=bar(f"V-model view · {html.escape(repo_url.rstrip('/').rsplit('/', 1)[-1])}"), repo=html.escape(repo_url.rstrip("/").rsplit("/", 1)[-1]), ref=html.escape(ref), sha=sha[:7],
-        commit_url=html.escape(f"{repo_url.rstrip('/')}/commit/{sha}"),
+        v.counts | shared(), bar=bar(f"V-model view · {repo}"), repo=repo, ref=html.escape(ref), sha=sha[:7],
+        commit_url=html.escape(f"{url}/commit/{sha}"),
         body=tree_html(v, cases, lambda s: link(blob, s)) or "<p>No req: markers found.</p>",
     )
 

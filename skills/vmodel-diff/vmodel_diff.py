@@ -367,7 +367,7 @@ def page(files: list[dict], label: str, title: str, url: str, key: str, base: st
     v, cases = vv.survey(git("rev-parse", "--show-toplevel").strip(), sha, docs_root, listings)
     changed = {f["path"]: f for f in files}
 
-    def flags(i: str) -> str:
+    def kinds(i: str) -> str:
         md = i in v.stated and v.stated[i].span[0] in changed
         return " data-md" * md + " data-test" * any(s[0] in changed for s in v.tests.get(i, []))
 
@@ -377,8 +377,8 @@ def page(files: list[dict], label: str, title: str, url: str, key: str, base: st
         n = next((n for n in range(first, last + 1) if path in changed and n in changed[path]["rows"]), None)
         return f'<a href="#{anchor(path)}-n{n}">{html.escape(text)}</a>' if n else vv.link(f"{repo}/blob/{sha}/", span)
 
-    shown = {i for i in v.stated.keys() | v.tests.keys() if flags(i)}
-    tree = vv.tree_html(v, cases, to, shown, flags) or "<p>No statement in the changed files.</p>"
+    shown = {i: k for i in v.stated.keys() | v.tests.keys() if (k := kinds(i))}  # the kinds of changed file an ID has
+    tree = vv.tree_html(v, cases, to, shown) or "<p>No statement in the changed files.</p>"
     items = "".join(
         f'<li data-f="{anchor(f["path"])}"><a href="#{anchor(f["path"])}">{html.escape(f["path"])}</a> '
         f"{counts(f, 'new · ')}</li>"
@@ -397,7 +397,7 @@ def page(files: list[dict], label: str, title: str, url: str, key: str, base: st
     )
     return string.Template(TEMPLATE.read_text(encoding="utf-8")).substitute(
         vv.shared(), bar=vv.bar(f"V-model diff · {html.escape(label)}", SETTINGS), pr=html.escape(label), pr_title=html.escape(title), pr_url=html.escape(url), base=html.escape(base),
-        tree=tree, statements=len(shown & v.stated.keys()), untested=len(shown & v.uncovered.keys()),
+        tree=tree, statements=len(shown.keys() & v.stated.keys()), untested=len(shown.keys() & v.uncovered.keys()),
         items=items, sections=sections, key=repr(key),
     )
 
@@ -428,9 +428,10 @@ def main() -> None:
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     # a detached HEAD has no branch: link the commit instead
-    ref = git("branch", "--show-current").strip() or git("rev-parse", "HEAD").strip()
+    sha = git("rev-parse", "HEAD").strip()
+    ref = git("branch", "--show-current").strip() or sha
     label, key = (f"PR {a.pr}", f"pr{a.pr}") if a.pr else (ref, ref)
-    text = page(files, label, a.pr_title or ref, a.pr_url, f"{key}-md-viewed", a.base, ref, git("rev-parse", "HEAD").strip(), a.docs_root, a.tests)
+    text = page(files, label, a.pr_title or ref, a.pr_url, f"{key}-md-viewed", a.base, ref, sha, a.docs_root, a.tests)
     out.write_text(text, encoding="utf-8")
     print(f"{out}: {len(files)} files")
 
