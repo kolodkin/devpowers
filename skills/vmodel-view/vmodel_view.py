@@ -346,7 +346,7 @@ def link(blob: str, span: Span) -> str:
 
 
 FILTERS = (
-    '<div><input id="tag" list="tags" autocomplete="off" aria-label="Filter by tag" placeholder="Filter by tag"><datalist id="tags"></datalist><div id="chips" aria-live="polite"></div></div>\n'
+    '<div><input id="tag" type="search" autocomplete="off" aria-label="Search tags" placeholder="Search tags"><div id="chips" aria-live="polite"></div><div id="tags" role="group" aria-label="Tags to pick"></div></div>\n'
     '<div><input id="q" type="search" aria-label="Search text" placeholder="Search text: statement, test or file name"></div>'
 )
 # the tree's settings, for the bar's menu

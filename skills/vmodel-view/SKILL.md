@@ -98,8 +98,9 @@ Links and tests:
 
 HTML only, all in the **Settings** menu:
 
-- The tag filter suggests the existing tags that contain what is typed; pick
-  several to keep the rows that have them all.
+- The tag filter is a selector: the tags that still leave a row, each a
+  button, narrowed by what is typed in its search box. Pick several to keep
+  the rows that have them all; a picked tag is a chip that a tap removes.
 - The text search matches any text of a row; **Only uncovered** keeps the ✘
   statements.
 - **Collapsed** makes each statement with none above it one line, its tags

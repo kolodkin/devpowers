@@ -11,6 +11,7 @@
 .tree{zoom:var(--fz,1)}
 .filters{display:flex;flex-direction:column;gap:10px}
 .filters input{font:inherit;color:var(--ink);background:var(--glass);border:1px solid var(--edge);border-radius:999px;min-height:44px;padding:0 18px;width:100%}
+#tags{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow-y:auto}#tags:not(:empty){margin-top:10px}#tags button{font:600 13px Archivo,system-ui,sans-serif;color:var(--ink);background:none;border:1px solid var(--line);border-radius:999px;min-height:32px;padding:0 12px;cursor:pointer}
 #chips{display:flex;flex-wrap:wrap;gap:8px}#chips:not(:empty){margin-top:10px}#chips button{font:600 14px Archivo,system-ui,sans-serif;color:var(--bg);background:var(--ink);border:0;border-radius:999px;min-height:36px;padding:0 14px;cursor:pointer}
 .tree section{background:var(--glass);border:1px solid var(--edge);border-radius:24px;margin-top:24px;padding:16px 20px}
 .tree p{margin:0;color:var(--mute)}.tree a{color:var(--link)}
