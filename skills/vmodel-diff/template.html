@@ -99,6 +99,7 @@ paint();
 // The view filters whole files. Req diff shows the files of the statements left in the tree, their docs, tests or both, and highlights those statements.
 const view=document.getElementById('view'),part=document.getElementById('part'),tree=document.querySelector('.tree');
 if(!tree.querySelector('article'))view.value='md';
+if(!tree.querySelector('article[data-md]'))part.value='both';  // no changed doc states one: MD only would show nothing
 self.treeKeep=r=>part.value==='both'||part.value in r.dataset;
 // Each statement shows its own lines of the diff, once one of them changed: copies that stand for their rows below.
 const mine={};for(const t of document.querySelectorAll('main tr[data-req]'))for(const i of t.dataset.req.split(' '))(mine[i]||=[]).push(t);

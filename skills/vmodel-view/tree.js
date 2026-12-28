@@ -14,7 +14,7 @@ function show(){const t=q.value.trim().toLowerCase(),x=tag.value.trim().toLowerC
   for(const r of rows){const g=tagsOf.get(r),base=(!self.treeKeep||treeKeep(r))&&picked.every(p=>g.includes(p))&&(!gap.checked||'gap' in r.dataset)&&textOf.get(r).includes(t);
     if(base)g.forEach(v=>left.add(v));
     r.toggleAttribute('data-on',base);  // what the filters keep, folded away or not
-    r.hidden=!base||fold.checked&&upOf.has(r)&&!open.has(upOf.get(r))}
+    r.hidden=!base||fold.checked&&upOf.has(r)&&upOf.get(r).hasAttribute('data-on')&&!open.has(upOf.get(r))}  // folded only under a top the filters keep
   for(const r of tops){const c=r.querySelector('code');r.classList.toggle('mini',fold.checked&&!open.has(r));r.classList.toggle('opened',fold.checked&&open.has(r));
     c.tabIndex=fold.checked?0:-1;c.ariaExpanded=fold.checked?open.has(r):null}
   for(const s of document.querySelectorAll('.tree section,.tree .group')){let n=0;

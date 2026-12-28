@@ -27,8 +27,8 @@
 @media(max-width:700px){.tree article.mini>div:first-child{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}}
 .tree :is(.mini,.opened) code{cursor:pointer}.tree .mini code::before{content:'▸ '}.tree .opened code::before{content:'▾ '}.tree .mini code[data-below]::after{content:' +' attr(data-below);color:var(--mute)}
 .tree summary{color:var(--mute);font-size:14px;cursor:pointer}.tree details li{font-size:14px;color:var(--mute)}
-/* the header of the rows on screen stays in view, under the diff page's bar */
-.tree section:not(.grouped)>h2,.tree .group>h3{position:sticky;top:var(--bh,0px);z-index:1;background:var(--bg);margin:0 -20px;padding:8px 20px}
+/* the header of the rows on screen stays in view, under the bar: the tree's zoom scales its lengths, the bar's height is not one */
+.tree section:not(.grouped)>h2,.tree .group>h3{position:sticky;top:calc(var(--bh,0px)/var(--fz,1));z-index:1;background:var(--bg);margin:0 -20px;padding:8px 20px}
 .tree .group>h3{font-size:17px;font-weight:700;color:var(--ink);margin-top:16px}.tree article>div:first-child{padding-left:var(--in,0)}
 .tree .ok{color:light-dark(#0a7a3c,#4fd18b)}.tree em{color:var(--red);font-style:normal;font-weight:600}
 @media(max-width:700px){.tree article{grid-template-columns:minmax(0,1fr)}.tree article>div{padding-left:var(--in,0)}}

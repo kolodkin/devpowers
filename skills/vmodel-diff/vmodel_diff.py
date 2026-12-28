@@ -273,7 +273,7 @@ def parse(diff: str) -> list[dict]:
     cur: dict | None = None
     for line in diff.splitlines():
         if line.startswith("diff --git"):
-            cur = {"path": line.split(" b/", 1)[1], "new": False, "lines": [], "add": 0, "del": 0, "marks": {}, "rows": set(), "hl": [], "old": []}
+            cur = {"path": line.split(" b/", 1)[1], "new": False, "lines": [], "add": 0, "del": 0, "marks": {}, "was": {}, "rows": set(), "hl": [], "old": []}
             files.append(cur)
         elif cur is None:
             continue
@@ -291,12 +291,21 @@ def anchor(path: str) -> str:
 
 
 def rows(f: dict) -> str:
+    r"""The file's diff as table rows, each naming the statements its line belongs to.
+
+    A removed line names the base's statement, not the one now in its place:
+
+    >>> f = parse("diff --git a/d.md b/d.md\n@@ -1,2 +1 @@\n-gone\n kept\n")[0]
+    >>> f["was"], f["marks"] = {1: ["a/gone"]}, {1: ["a/kept"]}
+    >>> re.findall(r'data-req="([^"]+)"', rows(f))
+    ['a/gone', 'a/kept']
+    """
     out, old, new, a = [], 0, 0, anchor(f["path"])
 
     def row(cls: str, rid: str, o: object, n: object, text: str, label: str) -> str:
         btn = f'<button class="cm" type="button" aria-label="Comment on {label}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>'
-        # a removed line takes the requirement of the place it was removed from
-        ids = f["marks"].get(new, [])
+        # a removed line names the statement it was part of in the base, not the one now in its place
+        ids = f["marks"].get(n, []) if n else f["was"].get(o, [])
         if n:
             f["rows"].add(n)  # the new lines the page has a row for
         req = f' data-req="{" ".join(ids)}"' if ids else ""
@@ -411,11 +420,11 @@ def main() -> None:
         f["marks"] = marks(f["path"], head, a.docs_root)
         if f["path"].endswith(".md") or f["marks"] or TEST_PATH.search(f["path"]):
             files.append(f)
+            # shortcut: a renamed file has no base text at its new path, so its removed lines stay plain and name no statement
+            old = subprocess.run(["git", "show", f"{fork}:{f['path']}"], capture_output=True, text=True).stdout
+            f["was"] = marks(f["path"], old, a.docs_root)
             if not f["path"].endswith(".md"):
-                f["hl"] = colors(f["path"], head)
-                # shortcut: a renamed file has no base text at its new path, so its removed lines stay plain
-                old = subprocess.run(["git", "show", f"{fork}:{f['path']}"], capture_output=True, text=True).stdout
-                f["old"] = colors(f["path"], old)
+                f["hl"], f["old"] = colors(f["path"], head), colors(f["path"], old)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     # a detached HEAD has no branch: link the commit instead
