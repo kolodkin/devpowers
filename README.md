@@ -40,7 +40,7 @@ The GitHub skills need an authenticated `gh` CLI (`gh auth login`, or `GH_TOKEN`
 - **screenshots** — Run the project's existing Playwright tests, collect the screenshots they write (inline `page.screenshot()` calls by default; `screenshot: 'on'` per test with `--screenshot-on`), and post-process them into a single self-contained `index.html` (base64-embedded). By default scoped to the tests worked on in the current session; `/screenshots all` reports the full suite. PR-ready visual record; no parallel capture script to maintain.
   - CLI: `npx`/`node` or `pytest`/`uv`, plus `playwright` browsers (`playwright install chromium`)
   - CLI: `git`
-- **vmodel-diff** — Build one HTML page of a branch's doc and test changes with three views (every `.md` file; files naming a `req:` requirement, with one requirement highlighted; docs and tests naming none), with a file list, per-file Viewed checkboxes and per-line comments, and publish it as a claude.ai artifact; a comment sent to Claude from the page gets the doc edited and the page republished.
+- **vmodel-diff** — Build one HTML page of a branch's doc and test changes with three views (by requirement: the `vmodel-view` tree of the statements the changes touch, above the diffs of their docs, tests or both; every `.md` file; docs and tests naming none), with per-file Viewed checkboxes and per-line comments, and publish it as a claude.ai artifact; a comment sent to Claude from the page gets the doc edited and the page republished.
   - MCP: `claude-artifacts` (to publish)
   - CLI: `gh` (for the PR lookup)
   - CLI: `git`, `python3`

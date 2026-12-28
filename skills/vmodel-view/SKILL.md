@@ -7,7 +7,8 @@ description: Use when the user wants to see every requirement of a repo, not jus
 
 `vmodel_view.py` lists every tagged statement of the docs (`devpowers:vmodel`),
 with the tests that name it, in one of two formats. It imports the parsers from
-the `vmodel-diff` skill, so keep the two folders side by side.
+the `vmodel-diff` skill, whose Req diff shows this page's tree, so keep the
+two folders side by side.
 
 | | `--html` | `--md` |
 |---|---|---|
@@ -95,12 +96,20 @@ Links and tests:
   **Tests with no statement**, by file. Unit tests are there by design, since they
   carry no ID; an acceptance or system test there is missing its marker.
 
-HTML only:
+HTML only, all in the **Settings** menu:
 
-- The tag filter suggests the existing tags that contain what is typed; pick
-  several to keep the rows that have them all.
+- The tag filter is a selector: the tags that still leave a row, each a
+  button, narrowed by what is typed in its search box. Pick several to keep
+  the rows that have them all; a picked tag is a chip that a tap removes.
 - The text search matches any text of a row; **Only uncovered** keeps the ✘
   statements.
+- **Collapsed** makes each statement with none above it one line, its tags
+  and its text, whether it has two tags, three or more, and folds those
+  below it (`+n`). A tap opens the line to the full row and the ones below
+  it; a tap on its tags closes it.
+- The menu, in a sticky bar, also sets the text size, kept in the viewer's
+  browser and shared with the diff page. A dot on its button says a filter
+  is at work.
 - The header of the group or section on screen stays at the top.
 - Links are fixed to the commit, so later pushes do not shift the lines; a
   private repo's need a GitHub login.
