@@ -525,6 +525,30 @@ def markdown(v: View, cases: Cases, repo: str, up: str) -> str:
     return "\n".join(out)
 
 
+def blobs(top: str, names: list[str]) -> list[bytes | None]:
+    r"""The bytes of each `REV:PATH`, None where git has none, read by one git process.
+
+    >>> blobs(".", ["HEAD:no/such/file"])
+    [None]
+    """
+    if not names:
+        return []
+    # shortcut: a path with a newline in it breaks the batch's line protocol, pass -z when a repo has one
+    raw = subprocess.run(["git", "-C", top, "cat-file", "--batch"], input="\n".join(names).encode() + b"\n", check=True, capture_output=True).stdout
+    out, at = [], 0
+    for _ in names:
+        end = raw.index(b"\n", at)
+        head = raw[at:end].split()
+        if head[-1] == b"missing":
+            out.append(None)
+            at = end + 1
+        else:  # "<oid> <type> <size>", the bytes, a newline
+            size = int(head[-1])
+            out.append(raw[end + 1 : end + 1 + size])
+            at = end + 2 + size
+    return out
+
+
 def read_repo(top: str, sha: str | None) -> dict[str, str]:
     """Text of each file with a marker or readable tests: at commit `sha`, or as on disk, new files included."""
     where = ["-e", "req:", sha] if sha else ["--untracked", "-e", "req:"]
@@ -534,16 +558,12 @@ def read_repo(top: str, sha: str | None) -> dict[str, str]:
     marked = {name.removeprefix(f"{sha}:") for name in grep.stdout.split("\0")[:-1]}
     listing = ["ls-tree", "-rz", "--name-only", sha] if sha else ["ls-files", "-coz", "--exclude-standard"]
     named = {p for p in git("-C", top, *listing).split("\0") if is_code(p)}
-    out = {}
-    for path in sorted(marked | named):
-        if sha:
-            data = subprocess.run(["git", "show", f"{sha}:{path}"], check=True, capture_output=True).stdout
-        elif (file := Path(top, path)).is_file():  # git still lists a file deleted on disk
-            data = file.read_bytes()
-        else:
-            continue
-        out[path] = data.decode("utf-8", "replace")
-    return out
+    paths = sorted(marked | named)
+    if sha:
+        data = blobs(top, [f"{sha}:{p}" for p in paths])
+    else:  # git still lists a file deleted on disk
+        data = [f.read_bytes() if (f := Path(top, p)).is_file() else None for p in paths]
+    return {p: d.decode("utf-8", "replace") for p, d in zip(paths, data) if d is not None}
 
 
 def survey(top: str, sha: str | None, docs_root: str, listings: list[Path]) -> tuple[View, Cases]:

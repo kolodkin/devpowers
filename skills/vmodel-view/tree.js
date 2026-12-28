@@ -9,6 +9,8 @@ const tops=rows.filter(r=>!upOf.has(r)),below=new Map();for(const t of upOf.valu
 for(const r of tops){const c=r.querySelector('code');if(below.has(r))c.dataset.below=below.get(r);c.onkeydown=e=>{if(e.key==='Enter')c.click()};
   r.addEventListener('click',e=>{if(!fold.checked)return;
     if(!open.has(r))open.add(r);else if(e.target.closest('code'))open.delete(r);else return;show()})}
+// one button a tag, made once: show() only hides and shows them
+const tagBtn=new Map([...new Set([...tagsOf.values()].flat())].sort().map(v=>{const b=document.createElement('button');b.type='button';b.textContent=v;b.onclick=()=>pick(v);return [v,b]}));at('tags').append(...tagBtn.values());
 // every picked tag, plus the text; what is typed for a tag only narrows the tags to pick from
 function show(){const t=q.value.trim().toLowerCase(),x=tag.value.trim().toLowerCase(),left=new Set();
   for(const r of rows){const g=tagsOf.get(r),base=(!self.treeKeep||treeKeep(r))&&picked.every(p=>g.includes(p))&&(!gap.checked||'gap' in r.dataset)&&textOf.get(r).includes(t);
@@ -21,7 +23,7 @@ function show(){const t=q.value.trim().toLowerCase(),x=tag.value.trim().toLowerC
     for(const r of s.querySelectorAll('article[data-on]'))n+=+(r.dataset.n||1);
     s.hidden=!n;s.querySelector('small').textContent=n}
   // the selector: the tags that still leave a row and contain what is typed, each a button
-  at('tags').replaceChildren(...[...left].filter(v=>!picked.includes(v)&&v.toLowerCase().includes(x)).sort().map(v=>{const b=document.createElement('button');b.type='button';b.textContent=v;b.onclick=()=>pick(v);return b}));
+  for(const [v,b] of tagBtn)b.hidden=!left.has(v)||picked.includes(v)||!v.toLowerCase().includes(x);
   chips.replaceChildren(...picked.map((p,i)=>{const b=document.createElement('button');b.type='button';b.textContent=p+' ×';b.ariaLabel='Remove tag '+p;
     b.onclick=()=>{picked.splice(i,1);show();tag.focus()};return b}));
   at('dispb').classList.toggle('on',!!(picked.length||t||gap.checked));  // a filter is at work
@@ -29,17 +31,17 @@ function show(){const t=q.value.trim().toLowerCase(),x=tag.value.trim().toLowerC
 function pick(v){if(!v)return;if(!picked.includes(v))picked.push(v);tag.value='';show()}
 tag.oninput=show;
 tag.onkeydown=e=>{const x=tag.value.trim().toLowerCase();
-  if(e.key==='Enter'&&x){const o=[...at('tags').children].map(o=>o.textContent);pick(o.find(v=>v.toLowerCase()===x)||o[0])}
+  if(e.key==='Enter'&&x){const o=[...at('tags').children].filter(b=>!b.hidden).map(o=>o.textContent);pick(o.find(v=>v.toLowerCase()===x)||o[0])}
   else if(e.key==='Backspace'&&!tag.value&&picked.length){picked.pop();show()}};
-// the diff page narrows the rows with treeKeep, shows them again with treeShow and follows them on the tree event
-self.treeShow=show;q.oninput=gap.onchange=show;fold.onchange=()=>{open.clear();show()};show();
+// the diff page narrows the rows with treeKeep and follows them on the tree event; a change of any setting in the menu, its own included, shows them again
+q.oninput=at('disp').onchange=show;fold.onchange=()=>open.clear();show();
 // Display settings, one key for every page: the text size scales the tree and sets the diff's, and what sticks sits under the bar.
-const bar=document.querySelector('.bar'),fs=at('fs'),wrap=at('wrap'),db=at('dispb'),DK='vmodel-diff:display',saved=()=>{try{return JSON.parse(localStorage.getItem(DK)||'{}')}catch(e){return {}}};
+const bar=document.querySelector('.bar'),fs=at('fs'),db=at('dispb'),DK='vmodel-diff:display',saved=()=>{try{return JSON.parse(localStorage.getItem(DK)||'{}')}catch(e){return {}}};
 new ResizeObserver(()=>document.documentElement.style.setProperty('--bh',bar.offsetHeight+'px')).observe(bar);
-{const d=saved();if(d.fs)fs.value=d.fs;if(!fs.value)fs.value='13';if(wrap&&d.wrap===false)wrap.checked=false}
-function disp(){const s=document.body.style;s.setProperty('--fs',fs.value+'px');s.setProperty('--fz',fs.value/13);if(wrap)document.body.classList.toggle('nowrap',!wrap.checked);
-  try{localStorage.setItem(DK,JSON.stringify({...saved(),fs:fs.value,...wrap&&{wrap:wrap.checked}}))}catch(e){}}
-fs.onchange=disp;if(wrap)wrap.onchange=disp;disp();
+fs.value=saved().fs;if(!fs.value)fs.value='13';
+function disp(){const s=document.body.style;s.setProperty('--fs',fs.value+'px');s.setProperty('--fz',fs.value/13);
+  try{localStorage.setItem(DK,JSON.stringify({...saved(),fs:fs.value}))}catch(e){}}
+fs.addEventListener('change',disp);disp();
 // the settings are a menu under the bar's button
 db.onclick=()=>db.ariaExpanded=bar.classList.toggle('open');
 // the path, not contains(): a tag's chip is gone from the page by the time its click gets here

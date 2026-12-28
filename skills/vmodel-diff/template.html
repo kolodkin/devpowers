@@ -118,10 +118,14 @@ function show(){const v=view.value,p=part.value,req=v==='req';document.body.clas
     s.hidden=!on;li.hidden=!on;if(on){n++;a+=+s.dataset.add;d+=+s.dataset.del}}
   for(const [t,q] of named)t.classList.toggle('hl',req&&has(q));
   tc.textContent=view.selectedOptions[0].text.split(':')[0]+(req?', '+part.selectedOptions[0].text:'')+': '+n+' files';ta.textContent='+'+a;td.textContent='−'+d}
-document.addEventListener('tree',show);view.onchange=part.onchange=()=>treeShow();
+document.addEventListener('tree',show);
+// Wrap lines, kept in the key the text size is in
+{const wrap=document.getElementById('wrap'),DK='vmodel-diff:display',get=()=>{try{return JSON.parse(localStorage.getItem(DK)||'{}')}catch(e){return {}}};
+  wrap.checked=get().wrap!==false;
+  (wrap.onchange=()=>{document.body.classList.toggle('nowrap',!wrap.checked);try{localStorage.setItem(DK,JSON.stringify({...get(),wrap:wrap.checked}))}catch(e){}})()}
 // A statement's link lands on its row; a file of the other kind shows first, a Viewed one opens at its name.
 tree.addEventListener('click',e=>{const r=document.getElementById(e.target.closest('a[href^="#"]')?.hash.slice(1)),s=r?.closest('section');if(!s)return;
-  e.preventDefault();if(s.hidden){part.value='both';treeShow()}
+  e.preventDefault();if(s.hidden){part.value='both';part.dispatchEvent(new Event('change',{bubbles:true}))}
   r.offsetParent?r.scrollIntoView({block:'center'}):s.scrollIntoView({block:'start'})});
 // A click on a line's numbers opens claude.ai's comment composer on that line and
 // highlights it while the composer is open (absent outside claude.ai). The page
