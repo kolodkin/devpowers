@@ -78,16 +78,18 @@ the publishing session wakes with the artifact and the thread.
   picks the view; each shows whole file diffs:
   - **Req diff** (the default when a changed file names a requirement): the
     `devpowers:vmodel-view` tree, in place of the file list, of the
-    statements a changed file states or tests, each ✔ or ✘ by the whole
+    statements the diff affects (a changed line of its doc, or of a test
+    of it, down to the next marker), each ✔ or ✘ by the whole
     repo's tests. Below it, the diffs of the files naming a statement left in
     the tree, those statements highlighted: a doc's over the bullet,
-    paragraph or table row its marker sits in, a test's on the marker line.
+    paragraph or table row its marker sits in, a test's on its marker line
+    and its changed lines.
     - Under a statement sit its own lines of the diff, once one of them
-      changed: a doc's block, a test's marker line. A comment made there is
+      changed: a doc's block, a test's marker and changed lines. A comment made there is
       the one on that row of the file's diff.
     - A second dropdown picks the files: **MD only** (the default when a
-      changed doc states a requirement), **MD + tests** or **Tests only**; the tree keeps the statements with such a
-      file in the diff.
+      changed doc states a requirement), **MD + tests** or **Tests only**; the tree keeps the statements
+      changed in such a file.
     - The tag filter, the text search and **Only uncovered** narrow the tree,
       and the diffs with it.
     - A statement's doc and test links land on their row in the diff, showing
