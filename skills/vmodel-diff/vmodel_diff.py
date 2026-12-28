@@ -273,7 +273,7 @@ def parse(diff: str) -> list[dict]:
     cur: dict | None = None
     for line in diff.splitlines():
         if line.startswith("diff --git"):
-            cur = {"path": line.split(" b/", 1)[1], "new": False, "lines": [], "add": 0, "del": 0, "marks": {}, "was": {}, "rows": set(), "hl": [], "old": []}
+            cur = {"path": line.split(" b/", 1)[1], "new": False, "lines": [], "add": 0, "del": 0, "marks": {}, "was": {}, "rows": set(), "hit": set(), "hl": [], "old": []}
             files.append(cur)
         elif cur is None:
             continue
@@ -299,13 +299,28 @@ def rows(f: dict) -> str:
     >>> f["was"], f["marks"] = {1: ["a/gone"]}, {1: ["a/kept"]}
     >>> re.findall(r'data-req="([^"]+)"', rows(f))
     ['a/gone', 'a/kept']
+
+    A changed line affects its statement; in a test file, that of the marker above it:
+
+    >>> f["hit"]
+    {'a/gone'}
+    >>> t = parse("diff --git a/tests/t.py b/tests/t.py\n@@ -1,3 +1,3 @@\n # req: a, b\n def test():\n-    x\n+    y\n")[0]
+    >>> t["marks"] = t["was"] = {1: ["a/b"]}
+    >>> rows(t).count('data-req="a/b"'), t["hit"]
+    (3, {'a/b'})
     """
-    out, old, new, a = [], 0, 0, anchor(f["path"])
+    out, old, new, a, md = [], 0, 0, anchor(f["path"]), f["path"].endswith(".md")
 
     def row(cls: str, rid: str, o: object, n: object, text: str, label: str) -> str:
         btn = f'<button class="cm" type="button" aria-label="Comment on {label}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>'
         # a removed line names the statement it was part of in the base, not the one now in its place
-        ids = f["marks"].get(n, []) if n else f["was"].get(o, [])
+        at, line = (f["marks"], n) if n else (f["was"], o)
+        ids = at.get(line, [])
+        if cls and not md and not ids:
+            # shortcut: a test's end is per-language, so a changed line after the last test still counts for it
+            ids = next((at[k] for k in sorted(at, reverse=True) if k < line), [])
+        if cls:
+            f["hit"].update(ids)  # the statements this diff affects
         if n:
             f["rows"].add(n)  # the new lines the page has a row for
         req = f' data-req="{" ".join(ids)}"' if ids else ""
@@ -363,13 +378,13 @@ def page(files: list[dict], label: str, title: str, url: str, key: str, base: st
     blob = f"{repo}/blob/{ref}/"
     body = {f["path"]: rows(f) for f in files}  # fills f["rows"]
     vv = view_module()
-    # covered or not is the whole repo's answer; the tree shows the statements a changed file states or tests
+    # covered or not is the whole repo's answer; the tree shows the statements the diff affects: a changed line of its doc or of a test of it
     v, cases = vv.survey(git("rev-parse", "--show-toplevel").strip(), sha, docs_root, listings)
     changed = {f["path"]: f for f in files}
 
     def kinds(i: str) -> str:
-        md = i in v.stated and v.stated[i].span[0] in changed
-        return " data-md" * md + " data-test" * any(s[0] in changed for s in v.tests.get(i, []))
+        hit = lambda path: path in changed and i in changed[path]["hit"]
+        return " data-md" * (i in v.stated and hit(v.stated[i].span[0])) + " data-test" * any(hit(s[0]) for s in v.tests.get(i, []))
 
     def to(span: tuple[str, int, int, str]) -> str:
         """A link to the span's first row in this page's diff, or to GitHub when the diff has none."""
@@ -377,8 +392,8 @@ def page(files: list[dict], label: str, title: str, url: str, key: str, base: st
         n = next((n for n in range(first, last + 1) if path in changed and n in changed[path]["rows"]), None)
         return f'<a href="#{anchor(path)}-n{n}">{html.escape(text)}</a>' if n else vv.link(f"{repo}/blob/{sha}/", span)
 
-    shown = {i: k for i in v.stated.keys() | v.tests.keys() if (k := kinds(i))}  # the kinds of changed file an ID has
-    tree = vv.tree_html(v, cases, to, shown) or "<p>No statement in the changed files.</p>"
+    shown = {i: k for i in v.stated.keys() | v.tests.keys() if (k := kinds(i))}  # the kinds of file the diff changes an ID in
+    tree = vv.tree_html(v, cases, to, shown) or "<p>The diff changes no statement.</p>"
     items = "".join(
         f'<li data-f="{anchor(f["path"])}"><a href="#{anchor(f["path"])}">{html.escape(f["path"])}</a> '
         f"{counts(f, 'new · ')}</li>"
