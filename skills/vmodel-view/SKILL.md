@@ -7,8 +7,8 @@ description: Use when the user wants to see every requirement of a repo, not jus
 
 `vmodel_view.py` lists every tagged statement of the docs (`devpowers:vmodel`),
 with the tests that name it, in one of two formats. It imports the parsers from
-the `vmodel-diff` skill, whose Req diff shows this page's tree (`tree_html`,
-`tree.css`, `tree.js`), so keep the two folders side by side.
+the `vmodel-diff` skill, whose Req diff shows this page's tree, so keep the
+two folders side by side.
 
 | | `--html` | `--md` |
 |---|---|---|
@@ -107,9 +107,9 @@ HTML only, all in the **Settings** menu:
   and its text, whether it has two tags, three or more, and folds those
   below it (`+n`). A tap opens the line to the full row and the ones below
   it; a tap on its tags closes it.
-- A sticky bar's **Settings** menu holds everything above, the filters
-  included, and the text size, which is kept in the viewer's browser and
-  shared with the diff page. A dot on the button says a filter is at work.
+- The menu, in a sticky bar, also sets the text size, kept in the viewer's
+  browser and shared with the diff page. A dot on its button says a filter
+  is at work.
 - The header of the group or section on screen stays at the top.
 - Links are fixed to the commit, so later pushes do not shift the lines; a
   private repo's need a GitHub login.

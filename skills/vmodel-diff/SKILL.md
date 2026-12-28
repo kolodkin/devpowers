@@ -85,8 +85,8 @@ the publishing session wakes with the artifact and the thread.
     - Under a statement sit its own lines of the diff, once one of them
       changed: a doc's block, a test's marker line. A comment made there is
       the one on that row of the file's diff.
-    - A second dropdown picks the files: **MD only** (the default), **MD +
-      tests** or **Tests only**; the tree keeps the statements with such a
+    - A second dropdown picks the files: **MD only** (the default when a
+      changed doc states a requirement), **MD + tests** or **Tests only**; the tree keeps the statements with such a
       file in the diff.
     - The tag filter, the text search and **Only uncovered** narrow the tree,
       and the diffs with it.
@@ -96,7 +96,8 @@ the publishing session wakes with the artifact and the thread.
     - **Tests with no statement** is left out: they are in Non-req diff.
   - **MD diff**: every `.md` file.
   - **Non-req diff**: docs and tests that name no requirement.
-- A deleted file counts as naming no requirement.
+- A removed line belongs to the statement it was part of in the base. A
+  deleted file counts as naming no requirement.
 - A sticky header's **Settings** menu holds the view dropdowns, the tree's
   filters, **Only uncovered** and **Collapsed**, the text size, of the diffs and the tree, and **Wrap lines** (off: long
   lines scroll sideways), kept in the viewer's browser across PRs. Each
