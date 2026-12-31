@@ -18,7 +18,7 @@ Files:
   YAML scenario `yaml` or `js-yaml` (a `.json` scenario needs neither). Run it from the
   project root: it takes the modules the project has installed.
 - `scripts/make_music.js` — the generated music moods behind `--music`.
-- `scripts/kokoro_tts.sh`, `kokoro_tts.py`, `kokoro_setup.sh` — the voice behind `say:` (see Voice-over).
+- `scripts/kokoro_*` — the voice behind `say:` (see Voice-over).
 - `assets/xterm.js`, `assets/xterm.css` — xterm.js 5.5, inlined so no network is needed.
 - `examples/live-share/` — `app.js` (a note app whose state lives in the tab) and
   `scenario.yaml`, which uses `overlay`, `paste: clipboard` and `capture` together.
@@ -160,13 +160,13 @@ quote them in commands.
 
 ## Voice-over
 
-`say: text` speaks a line from that moment, with Kokoro, on this machine: as a step in any
-scene, as `say:` on a title scene, or top-level `say:` / `outro_say:` for the opening and outro cards. <!-- req: demo, voice, say: a line is spoken from its say -->
+`say: text` speaks a line from that moment, with Kokoro, on this machine: as a step, on a title
+scene, or as top-level `say:` / `outro_say:` for the opening and outro cards. <!-- req: demo, voice, say: a line is spoken from its say -->
 
 - Lines never overlap: the next `say`, a title card's end and the video's end wait for the
   line in progress. Other steps carry on meanwhile. <!-- req: demo, voice, no overlap -->
-- First use runs `scripts/kokoro_setup.sh` (about a minute, downloads the model); the env lives
-  in `~/.kokoro-tts`. Needs `uv`, on macOS also Homebrew. <!-- req: demo, voice, setup: first use sets up Kokoro -->
+- First use downloads the model and sets up `~/.kokoro-tts` (about a minute). Needs `uv`, on
+  macOS also Homebrew. <!-- req: demo, voice, setup: first use sets up Kokoro -->
 - Voices: `af_heart` (default), `am_michael` (US male), `bm_george` (UK male), from `--voice`
   or a top-level `voice:`. <!-- req: demo, voice, narrator -->
 - Music plays at 0.12 under a voice unless `--volume` is given. <!-- req: demo, voice, music volume -->

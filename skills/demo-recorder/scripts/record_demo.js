@@ -330,8 +330,8 @@ function parseArgs(argv) {
   return a;
 }
 
-// Every `say:` of the scenario, spoken before the browser opens: the recording can then wait out each line's
-// real length, and a wrong voice or a missing tool fails at once. Text -> { file, seconds }.
+// Speaks every `say:` before the browser opens, so the recording can wait out each line's real length.
+// Returns text -> { file, seconds }.
 function synthesize(scenes, voice, work) {
   const said = scenes.flatMap((scene) => [scene.say, ...(scene.steps || []).map((st) => st.say)]);
   if (scenes.some((s) => s.type !== 'title' && s.say !== undefined)) {
@@ -419,7 +419,7 @@ async function main() {
   ffmpeg('-i', await video.path(), '-vf', `tpad=stop_mode=clone:stop_duration=${dur.toFixed(2)}`, '-t', dur.toFixed(2),
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', '30', raw);
   fs.mkdirSync(path.dirname(path.resolve(args.output)), { recursive: true });
-  // audio inputs after the video: the spoken lines, then the music
+  // audio inputs, after the video
   const inputs = [];
   const chains = [];
   for (const { start, file } of rec.said) {

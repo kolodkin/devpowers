@@ -15,7 +15,7 @@ command -v uv >/dev/null || { echo "uv is required: https://docs.astral.sh/uv/";
 [ -x "$ENV/bin/python" ] || uv venv -q --python 3.12 "$ENV"
 export VIRTUAL_ENV="$ENV"
 uv pip install -q kokoro soundfile
-# First run downloads the Kokoro model and a spaCy model; do it now.
+# downloads the Kokoro and spaCy models now, not in the first recording
 "$ENV/bin/python" "$HERE/kokoro_tts.py" af_heart "$ENV/check.wav" "Setup complete."
 touch "$ENV/ready" # last, so an interrupted setup runs again
 echo "kokoro ready: $ENV"
