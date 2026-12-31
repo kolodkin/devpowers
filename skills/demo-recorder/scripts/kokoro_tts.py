@@ -1,3 +1,4 @@
+# Kokoro pipeline contributed by https://github.com/arielmaslaton
 import json, logging, os, sys, warnings
 warnings.filterwarnings("ignore")
 logging.disable(logging.WARNING)
