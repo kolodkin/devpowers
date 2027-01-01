@@ -61,3 +61,7 @@ The GitHub skills need an authenticated `gh` CLI (`gh auth login`, or `GH_TOKEN`
 - **bottom-line** — Terse chat replies: answer first, max 2-3 lines per item, details only on request. Coding behavior is unchanged.
   - Activate: `/output-style devpowers:bottom-line` (or `/config` → Output style). Back: `/output-style default`.
   - Default everywhere: `"outputStyle": "devpowers:bottom-line"` in `~/.claude/settings.json`.
+
+## Contributors
+
+- [arielmaslaton](https://github.com/arielmaslaton) — the Kokoro text-to-speech pipeline behind the `demo-recorder` voice-over.
