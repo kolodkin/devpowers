@@ -1,9 +1,9 @@
 ---
-name: recording
-description: Record short demo videos (MP4, optional GIF) of anything that runs in a browser or a terminal — tool tours, startup guides, PR/feature demos, CLI walkthroughs — using Playwright, with captions, a visible cursor, title cards, a mock terminal, background music and an optional voice-over (local Kokoro text-to-speech). Use when the user asks for a demo video or screen recording, or invokes `/recording`.
+name: demo-video
+description: Record short demo videos (MP4, optional GIF) of anything that runs in a browser or a terminal — tool tours, startup guides, PR/feature demos, CLI walkthroughs — using Playwright, with captions, a visible cursor, title cards, a mock terminal, background music and an optional voice-over (local Kokoro text-to-speech). Use when the user asks for a demo video or screen recording, or invokes `/demo-video`.
 ---
 
-# Recording
+# Demo video
 
 Turns a YAML scenario into a finished MP4 in one pass. You bring a running target
 (a web app, a page, a CLI) and a story.

@@ -1,4 +1,4 @@
-// Acceptance tests of SKILL.md's Voice-over section: node --test skills/recording/scripts/voice_over.test.js
+// Acceptance tests of SKILL.md's Voice-over section: node --test skills/demo-video/scripts/voice_over.test.js
 // Real recordings; only the Kokoro model is a stand-in, so nothing is downloaded.
 const { test } = require('node:test');
 const assert = require('node:assert');
