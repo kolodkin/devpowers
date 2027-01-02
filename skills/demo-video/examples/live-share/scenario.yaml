@@ -38,5 +38,5 @@ scenes:
         pause: 2.5
       - highlight: '#draft'
         pause: 2
-outro: demo-recorder
+outro: demo-video
 outro_subtitle: overlay · paste · capture

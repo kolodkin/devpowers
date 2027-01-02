@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Record a short demo video from a scenario (YAML or JSON) using Playwright.
 //
-//   node record_demo.js scenario.yaml -o demo.mp4 [--music calm|bright|ambient|lofi|bounce|steps|track.mp3 | --no-music]
+//   node record.js scenario.yaml -o demo.mp4 [--music calm|bright|ambient|lofi|bounce|steps|track.mp3 | --no-music]
 //                       [--volume 0.35] [--speed 1.3] [--gif] [--voice af_heart]
 //
 // SKILL.md lists every scene and step type.
@@ -323,7 +323,7 @@ function parseArgs(argv) {
     else if (!v.startsWith('-') && !a.scenario) a.scenario = v;
     else throw new Error(`unknown argument: ${v}`);
   }
-  if (!a.scenario) throw new Error('usage: record_demo.js scenario.yaml [-o demo.mp4]');
+  if (!a.scenario) throw new Error('usage: record.js scenario.yaml [-o demo.mp4]');
   if (!a.noMusic && a.music !== 'auto' && !Object.hasOwn(MOODS, a.music) && !fs.existsSync(a.music)) {
     throw new Error(`--music ${a.music}: not a mood (${Object.keys(MOODS).join(', ')}) and no such file`);
   }
