@@ -1,9 +1,9 @@
 ---
-name: demo-recorder
-description: Record short demo videos (MP4, optional GIF) of anything that runs in a browser or a terminal — tool tours, startup guides, PR/feature demos, CLI walkthroughs — using Playwright, with captions, a visible cursor, title cards, a mock terminal, background music and an optional voice-over (local Kokoro text-to-speech).
+name: recording
+description: Record short demo videos (MP4, optional GIF) of anything that runs in a browser or a terminal — tool tours, startup guides, PR/feature demos, CLI walkthroughs — using Playwright, with captions, a visible cursor, title cards, a mock terminal, background music and an optional voice-over (local Kokoro text-to-speech). Use when the user asks for a demo video or screen recording, or invokes `/recording`.
 ---
 
-# Demo recorder
+# Recording
 
 Turns a YAML scenario into a finished MP4 in one pass. You bring a running target
 (a web app, a page, a CLI) and a story.
@@ -14,7 +14,7 @@ Turns a YAML scenario into a finished MP4 in one pass. You bring a running targe
 - ffmpeg converts to MP4 and adds background music with fade in/out.
 
 Files:
-- `scripts/record_demo.js` — the recorder. Needs `node`, `playwright`, `ffmpeg` 4.4+, and for a
+- `scripts/record.js` — the recorder. Needs `node`, `playwright`, `ffmpeg` 4.4+, and for a
   YAML scenario `yaml` or `js-yaml` (a `.json` scenario needs neither). Run it from the
   project root: it takes the modules the project has installed.
 - `scripts/make_music.js` — the generated music moods behind `--music`.
@@ -81,10 +81,10 @@ Files:
 ## Commands
 
 ```bash
-node scripts/record_demo.js scenario.yaml -o out/demo.mp4                 # generated music, calm
-node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --music lofi   # calm|bright|ambient|lofi|bounce|steps
-node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --music track.mp3 --volume 0.3
-node scripts/record_demo.js scenario.yaml -o out/demo.mp4 --no-music --gif --speed 1.3
+node scripts/record.js scenario.yaml -o out/demo.mp4                # generated music, calm
+node scripts/record.js scenario.yaml -o out/demo.mp4 --music lofi   # calm|bright|ambient|lofi|bounce|steps
+node scripts/record.js scenario.yaml -o out/demo.mp4 --music track.mp3 --volume 0.3
+node scripts/record.js scenario.yaml -o out/demo.mp4 --no-music --gif --speed 1.3
 ```
 
 `--speed` > 1 shortens waits and typing; `--gif` also writes a 960-px GIF; `--voice` picks the

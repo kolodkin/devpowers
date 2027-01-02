@@ -1,4 +1,4 @@
-// Acceptance tests of SKILL.md's Voice-over section: node --test skills/demo-recorder/scripts/voice_over.test.js
+// Acceptance tests of SKILL.md's Voice-over section: node --test skills/recording/scripts/voice_over.test.js
 // Real recordings; only the Kokoro model is a stand-in, so nothing is downloaded.
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -33,7 +33,7 @@ async function record(t, scenario, args = [], tone = 0) {
   write(path.join(dir, 'env/ready'), '');
   write(path.join(dir, 's.json'), JSON.stringify(scenario));
   const out = path.join(dir, 'out.mp4');
-  const { stdout } = await run('node', [path.join(__dirname, 'record_demo.js'), path.join(dir, 's.json'), '-o', out, ...args],
+  const { stdout } = await run('node', [path.join(__dirname, 'record.js'), path.join(dir, 's.json'), '-o', out, ...args],
     { env: { ...process.env, TMPDIR: dir, KOKORO_ENV: path.join(dir, 'env'), TONE: String(tone) } });
   const { stderr } = await run('ffmpeg', ['-i', out, '-af', 'volumedetect', '-f', 'null', '-']);
   const probe = await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out]);
